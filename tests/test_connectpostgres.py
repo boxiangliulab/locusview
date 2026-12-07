@@ -18,11 +18,13 @@ from locusview.connectpostgres import (
     _gwas_shard_table,
     _phenotype_table,
     _row_to_eqtl,
+    _rs_number,
     _shard_table,
     postgres_connection_factory,
 )
 from locusview.requestinfo import (
     CatalogStats,
+    CredibleSet,
     Dataset,
     EqtlAssociation,
     Gene,
@@ -273,7 +275,7 @@ def test_cis_associations_gene_id_branch() -> None:
 
     def responder(sql: str, params: tuple[Any, ...]) -> list[Row]:
         if "d.qtl_type" in sql:
-            return [("eQTL",)]  # gene-keyed dataset -> match on gene_id, not peaks
+            return [("eQTL", "self")]  # gene-keyed dataset -> match on gene_id, not peaks
         if "WHERE gene_id = %s" in sql:
             assert params == ("141510",)  # text compare, no ::bigint cast (see docstring)
             return [(7791, "ENSG00000141510.18")]
@@ -298,7 +300,7 @@ def test_cis_associations_caqtl_position_branch() -> None:
 
     def responder(sql: str, params: tuple[Any, ...]) -> list[Row]:
         if "d.qtl_type" in sql:
-            return [("caQTL",)]  # peak-shaped dataset -> match chrom + peak range
+            return [("caQTL", None)]  # peak-shaped dataset -> match chrom + peak range
         if "gencode_v39" in sql:
             return [("225972", "MTND1P23", "ENSG00000225972.1", "chr1", 629062, 629433, "+")]
         if "chrom = %s AND start" in sql:
@@ -327,7 +329,7 @@ def test_cis_associations_non_caqtl_never_takes_the_peak_branch() -> None:
 
     def responder(sql: str, params: tuple[Any, ...]) -> list[Row]:
         if "d.qtl_type" in sql:
-            return [("pQTL",)]
+            return [("pQTL", "self")]
         if "WHERE gene_id = %s" in sql:
             return []  # gene_id unpopulated for this dataset -> simply no phenotypes matched
         raise AssertionError(f"unexpected query: {sql}")
@@ -341,7 +343,7 @@ def test_cis_associations_non_caqtl_never_takes_the_peak_branch() -> None:
 def test_phenotypes_for_gene_non_caqtl_never_takes_the_peak_branch() -> None:
     def responder(sql: str, params: tuple[Any, ...]) -> list[Row]:
         if "d.qtl_type" in sql:
-            return [("sQTL",)]
+            return [("sQTL", "self")]
         if "SELECT phenotype_id, gene_id" in sql:
             assert params == ("141510",)
             return [("chr17:clu_1:ENSG00000141510.18", "141510")]
@@ -357,7 +359,7 @@ def test_phenotypes_for_gene_non_caqtl_never_takes_the_peak_branch() -> None:
 def test_cis_associations_caqtl_unknown_gene_returns_empty_without_shard_query() -> None:
     def responder(sql: str, params: tuple[Any, ...]) -> list[Row]:
         if "d.qtl_type" in sql:
-            return [("caQTL",)]
+            return [("caQTL", None)]
         return []  # gencode_v39 lookup empty -> gene not found at all
 
     factory, log = _routing_factory(responder)
@@ -368,7 +370,7 @@ def test_cis_associations_caqtl_unknown_gene_returns_empty_without_shard_query()
 def test_phenotypes_for_gene_eqtl_and_sqtl_match_gene_id_without_shard_query() -> None:
     def responder(sql: str, params: tuple[Any, ...]) -> list[Row]:
         if "d.qtl_type" in sql:
-            return [("eQTL",)]
+            return [("eQTL", "self")]
         if "SELECT phenotype_id, gene_id" in sql:
             assert params == ("141510",)
             return [
@@ -390,7 +392,7 @@ def test_phenotypes_for_gene_eqtl_and_sqtl_match_gene_id_without_shard_query() -
 def test_phenotypes_for_gene_caqtl_matches_gencode_start_inside_peak() -> None:
     def responder(sql: str, params: tuple[Any, ...]) -> list[Row]:
         if "d.qtl_type" in sql:
-            return [("caQTL",)]
+            return [("caQTL", None)]
         if "chrom = %s AND start" in sql:
             assert params == ("chr17", 7_661_779, 7_661_779)
             return [(4, "chr17_7661000_7662000", None)]
@@ -406,7 +408,7 @@ def test_phenotypes_for_gene_caqtl_matches_gencode_start_inside_peak() -> None:
 def test_cis_associations_no_matching_phenotype_returns_empty() -> None:
     def responder(sql: str, params: tuple[Any, ...]) -> list[Row]:
         if "d.qtl_type" in sql:
-            return [("eQTL",)]
+            return [("eQTL", "self")]
         if "WHERE gene_id = %s" in sql:
             return []  # gene not tested in this dataset
         raise AssertionError(f"unexpected query: {sql}")
@@ -427,7 +429,7 @@ def test_associations_for_phenotype_resolves_key_then_fetches_bounded_window() -
             assert "WITH phenotype_rows AS MATERIALIZED" in sql
             assert "FROM phenotype_rows s" in sql
             assert "s.chrom = %s" in sql and "s.position BETWEEN %s AND %s" in sql
-            return [("17", 7670000, "0.001", "0.2", "0.05", "C", "T", "rs123")]
+            return [("17", 7670000, "0.001", "0.2", "0.05", "C", "T", "rs123", 42)]
         raise AssertionError(f"unexpected query: {sql}")
 
     factory, log = _routing_factory(responder)
@@ -436,7 +438,18 @@ def test_associations_for_phenotype_resolves_key_then_fetches_bounded_window() -
     )
     assert hits == [
         EqtlAssociation(
-            1, 141510, 123, 17, 7670000, 0.001, 0.2, 0.05, "C", "T", "ENSG00000141510.18"
+            1,
+            141510,
+            123,
+            17,
+            7670000,
+            0.001,
+            0.2,
+            0.05,
+            "C",
+            "T",
+            "ENSG00000141510.18",
+            snp_id=42,
         )
     ]
     assert any("qtl_snp_1 " in sql for sql, _ in log)
@@ -546,7 +559,7 @@ def test_phenotype_summaries_in_region_caqtl_matches_peaks_overlapping_the_windo
 
     def responder(sql: str, params: tuple[Any, ...]) -> list[Row]:
         if "d.qtl_type" in sql:
-            return [("caQTL",)]
+            return [("caQTL", None)]
         if "chrom = %s AND start" in sql:
             # overlap test: peak.start <= window end AND peak.end >= window start
             assert params == ("chr17", 8_661_779, 6_661_179, 50)
@@ -574,7 +587,7 @@ def test_phenotype_summaries_in_region_non_caqtl_goes_through_gencode() -> None:
 
     def responder(sql: str, params: tuple[Any, ...]) -> list[Row]:
         if "d.qtl_type" in sql:
-            return [("eQTL",)]
+            return [("eQTL", "self")]
         if "gencode_v39" in sql:
             assert params == ("chr17", 7_690_000, 7_660_000)
             return [("141510",), ("141511",)]
@@ -595,7 +608,7 @@ def test_phenotype_summaries_in_region_non_caqtl_goes_through_gencode() -> None:
 def test_phenotype_summaries_in_region_no_genes_in_window_skips_phenotype_query() -> None:
     def responder(sql: str, params: tuple[Any, ...]) -> list[Row]:
         if "d.qtl_type" in sql:
-            return [("eQTL",)]
+            return [("eQTL", "self")]
         if "gencode_v39" in sql:
             return []
         raise AssertionError(f"unexpected query: {sql}")
@@ -768,7 +781,7 @@ def test_gene_phenotype_leads_matches_peaks_or_gene_id_per_shard_in_one_query() 
     def responder(sql: str, params: tuple[Any, ...]) -> list[Row]:
         if "d.qtl_type" in sql:
             assert params == ([1, 3],)
-            return [(1, "eQTL"), (3, "caQTL")]
+            return [(1, "eQTL", "self"), (3, "caQTL", None)]
         assert sql.count(" UNION ALL ") == 1 and sql.count("CROSS JOIN LATERAL") == 2
         assert "ORDER BY s.pval LIMIT 1" in sql and "variant_rsid_mapping_raw" in sql
         assert "s.se" not in sql  # the gene search doesn't show standard errors
@@ -835,7 +848,7 @@ def test_phenotypes_for_gene_zero_pads_gene_ids_below_100000() -> None:
 
     def responder(sql: str, params: tuple[Any, ...]) -> list[Row]:
         if "d.qtl_type" in sql:
-            return [("eQTL",)]
+            return [("eQTL", "self")]
         if "SELECT phenotype_id, gene_id" in sql:
             assert params == ("012048",)
             return [("ENSG00000012048.23", "012048")]
@@ -882,7 +895,7 @@ def test_genes_in_region_maps_bounds_and_uses_overlap_query() -> None:
 def test_region_anchor_query_uses_strand_aware_tss() -> None:
     def responder(sql: str, params: tuple[Any, ...]) -> list[Row]:
         if "d.qtl_type" in sql:
-            return [("sQTL",)]
+            return [("sQTL", "self")]
         if "gencode_v39" in sql:
             assert "CASE WHEN strand = '-'" in sql
             assert 'THEN "end" ELSE start END' in sql
@@ -906,7 +919,7 @@ def test_region_anchor_query_uses_strand_aware_tss() -> None:
 def test_region_anchor_query_checks_peak_midpoint_before_limit() -> None:
     def responder(sql: str, params: tuple[Any, ...]) -> list[Row]:
         if "d.qtl_type" in sql:
-            return [("caQTL",)]
+            return [("caQTL", None)]
         assert '(start::bigint + "end"::bigint) BETWEEN %s AND %s' in sql
         assert sql.index("BETWEEN") < sql.index("ORDER BY") < sql.index("LIMIT")
         assert params == ("chr1", 20000, 10000, 20000, 40000, 50)
@@ -921,3 +934,106 @@ def test_region_anchor_query_checks_peak_midpoint_before_limit() -> None:
         anchor_only=True,
     )
     assert [r.phenotype_id for r in rows] == ["chr1_10000_10040"]
+
+
+# ── credible_sets (fine-mapping) ────────────────────────────────────────────────────────────────
+
+
+def _finemapping_responder(status: list[Row], members: list[Row]) -> Any:
+    def responder(sql: str, params: tuple[Any, ...]) -> list[Row]:
+        if "FROM finemapping_lists" in sql:
+            assert params == (7,)
+            return status
+        if "qtl_snp_7_finemapping_cs c" in sql:
+            assert "JOIN qtl_snp_7_finemapping m" in sql
+            # Members join by shard id; only each set's top one probes the variant table.
+            assert "CASE WHEN m.rank = 1 THEN m.variant_key END" in sql
+            assert params == ("ENSG1.2",)
+            return members
+        raise AssertionError(f"unexpected query: {sql}")
+
+    return responder
+
+
+def test_credible_sets_groups_members_and_orders_sets_numerically() -> None:
+    factory, _ = _routing_factory(
+        _finemapping_responder(
+            [(True,)],
+            [
+                ("ENSG1_L10", 1, "0.9", 33, "0.99", 500),
+                ("ENSG1_L2", 2, None, None, "0.8", 700),  # an indel: no association row
+                ("ENSG1_L2", 2, None, 11, "0.2", None),
+            ],
+        )
+    )
+    assert PostgresQtlRepository(factory).credible_sets(7, "ENSG1.2") == [
+        CredibleSet("ENSG1_L2", 2, None, ((None, 0.8), (11, 0.2)), 700),
+        CredibleSet("ENSG1_L10", 1, 0.9, ((33, 0.99),), 500),
+    ]
+
+
+@pytest.mark.parametrize("status", [[], [(False,)]])
+def test_credible_sets_is_none_without_a_complete_import(status: list[Row]) -> None:
+    factory, log = _routing_factory(_finemapping_responder(status, []))
+    assert PostgresQtlRepository(factory).credible_sets(7, "ENSG1.2") is None
+    assert len(log) == 1  # the member tables may not even exist, so they're never queried
+
+
+def test_credible_sets_is_empty_for_a_phenotype_without_any() -> None:
+    factory, _ = _routing_factory(_finemapping_responder([(True,)], []))
+    assert PostgresQtlRepository(factory).credible_sets(7, "ENSG1.2") == []
+
+
+@pytest.mark.parametrize(
+    ("error", "expected"),
+    [
+        (RuntimeError({"C": "57014"}), RepositoryTimeoutError),
+        (TimeoutError(), RepositoryTimeoutError),
+        (RuntimeError({"C": "42501"}), RuntimeError),
+        (RuntimeError("boom"), RuntimeError),
+    ],
+)
+def test_credible_sets_errors(error: Exception, expected: type[Exception]) -> None:
+    def responder(sql: str, params: tuple[Any, ...]) -> list[Row]:
+        raise error
+
+    factory, _ = _routing_factory(responder)
+    with pytest.raises(expected):
+        PostgresQtlRepository(factory).credible_sets(7, "ENSG1.2")
+
+
+def test_credible_sets_is_none_when_the_database_has_no_finemapping_tables() -> None:
+    def responder(sql: str, params: tuple[Any, ...]) -> list[Row]:
+        raise RuntimeError({"C": "42P01"})
+
+    factory, _ = _routing_factory(responder)
+    assert PostgresQtlRepository(factory).credible_sets(7, "ENSG1.2") is None
+
+
+@pytest.mark.parametrize(
+    ("rsid", "number"), [("rs123", 123), (".", None), ("", None), (None, None), ("esv1", None)]
+)
+def test_rs_number(rsid: str | None, number: int | None) -> None:
+    assert _rs_number(rsid) == number
+
+
+def test_gwas_variant_without_an_rsid_does_not_break_the_window() -> None:
+    factory, _ = _factory([("1", 5, "0.1", "0.2", "0.3", "A", "AT", ".")])
+    hits = PostgresQtlRepository(factory).gwas_associations_in_region("1", 1, 10, 1)
+    assert [h.rs_id for h in hits] == [None]
+
+
+@pytest.mark.parametrize(
+    ("qtl_type", "gene_id_mode", "peaks"),
+    [
+        ("caQTL", None, True), ("haQTL", None, True), ("mQTL", "", True),
+        ("eQTL", "self", False), ("eQTL", None, False),
+        ("apaQTL", "phenotype_last_segment", False),
+    ],
+)
+def test_gene_id_mode_decides_the_phenotype_kind(
+    qtl_type: str, gene_id_mode: str | None, peaks: bool
+) -> None:
+    from locusview.connectpostgres import _has_peaks
+
+    assert _has_peaks(qtl_type, gene_id_mode) is peaks

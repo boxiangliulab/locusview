@@ -24,6 +24,18 @@
           <div class="sub" id="db-plot-sub"></div>
           <div class="db-external-links" id="db-gene-links" hidden></div>
         </div>
+        {# Zoom like the UCSC Genome Browser: in or out around the query (browser.js zoomTo). #}
+        <div class="db-zoom" id="db-zoom" role="group" aria-label="Zoom the plots" hidden>
+          <span class="db-zoom-label">Zoom in</span>
+          <button type="button" data-zoom="0.6666667" title="Zoom in 1.5 times">1.5&times;</button>
+          <button type="button" data-zoom="0.3333333" title="Zoom in 3 times">3&times;</button>
+          <button type="button" data-zoom="0.1" title="Zoom in 10 times">10&times;</button>
+          <span class="db-zoom-label">Zoom out</span>
+          <button type="button" data-zoom="1.5" title="Zoom out 1.5 times">1.5&times;</button>
+          <button type="button" data-zoom="3" title="Zoom out 3 times">3&times;</button>
+          <button type="button" data-zoom="10" title="Zoom out 10 times">10&times;</button>
+          <button type="button" data-zoom="reset" title="Back to the default 2 Mb window">Reset to 2 Mb</button>
+        </div>
       </div>
       {% include "partials/_multi_track_plot.html" %}
     </div>

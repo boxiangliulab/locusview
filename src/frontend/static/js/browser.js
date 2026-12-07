@@ -25,6 +25,7 @@
   const queryLegendEl = $("db-query-legend");
   const populationSel = $("db-population");
   const errorEl = $("db-error");
+  const zoomEl = $("db-zoom");
   let linkedPhenotype = new URLSearchParams(window.location.search).get("phenotype");
 
   let locusMode = document.querySelector("#db-locus-toggle .active")?.dataset.locusMode || "gene";
@@ -32,6 +33,16 @@
   // (which auto-plot, unlike QTL's checkbox-driven ones) without re-fetching /api/locus/multi-track.
   let lastData = null;
   let lastDatasets = [];
+  // Zoom state (see zoomTo): the query's request parameters, the window whose data is loaded,
+  // the window shown, the point zoom centers on, and the checked QTL phenotype rows.
+  let lastParams = null;
+  let loadedRegion = null;
+  let shownRegion = null;
+  let zoomCenter = 0;
+  let checkedRows = [];
+  const DEFAULT_HALF_WINDOW = 1_000_000; // 2 Mb, as the API's default window
+  const MIN_SPAN = 10_000;
+  const MAX_SPAN = 10_000_000; // the API's cap
 
   const SUPPORTED_CHROMS = new Set([...Array(22)].map((_, i) => String(i + 1)).concat("X"));
   const MAX_REGION_SPAN = 10_000_000;
@@ -174,7 +185,7 @@
     plotSub.textContent = "";
     geneLinks.hidden = true;
     geneLinks.replaceChildren();
-    tracksEl.innerHTML = "<p class='muted'>Loading&hellip;</p>";
+    tracksEl.innerHTML = MultiTrackPlot.loadingMarkup("Loading data…");
     qtlTableEl.innerHTML = "";
     showResultsBtn.hidden = true;
     qtlPanelsEl.innerHTML = "";
@@ -184,10 +195,12 @@
       const resp = await fetch("/api/locus/multi-track?" + params.toString());
       if (!resp.ok) throw new Error((await resp.json()).error || "request failed");
       const data = await resp.json();
-      const displayedRegion = `chr${data.region.chrom}:${data.region.start.toLocaleString()}–${data.region.end.toLocaleString()}`;
-      plotSub.textContent = data.query_region
-        ? `Query: chr${data.query_region.chrom}:${data.query_region.start.toLocaleString()}–${data.query_region.end.toLocaleString()} · Display: ${displayedRegion} (3 Mb)`
-        : displayedRegion;
+      lastParams = params;
+      loadedRegion = data.region;
+      shownRegion = data.region;
+      zoomCenter = centerOf(data, p.locus_mode);
+      MultiTrackPlot.setView(null);
+      describeShown(data);
       if (data.gene?.ensembl_id) {
         // External databases use the stable ENSG id without its annotation-version suffix.
         const ensemblId = data.gene.ensembl_id.split(".", 1)[0];
@@ -235,9 +248,10 @@
         linkedTrack.phenotypes.push({ phenotype_id: linkedPhenotype, lead_pvalue: null });
       }
       MultiTrackPlot.renderQtlTable(qtlTableEl, data.tracks, (selected) => {
+        checkedRows = selected;
         MultiTrackPlot.renderQtlPanels(
-          qtlPanelsEl, data.region, selected, onPointClick, qtlLdLegendEl, populationSel.value,
-          data.query_variant, p.locus_mode
+          qtlPanelsEl, loadedRegion, selected, onPointClick, qtlLdLegendEl, populationSel.value,
+          data.query_variant, p.locus_mode, loadedRegion !== data.region
         );
       }, linkedTrack ? { key: linkedKey, phenotype: linkedPhenotype } : null);
       // Only swap the sidebar for the table when QTL datasets were queried (GWAS-only queries
@@ -276,8 +290,102 @@
     if (checked) checked.dispatchEvent(new Event("change"));
   });
 
-  runBtn.addEventListener("click", () => {
-    runLocusView();
+  // One query at a time: the button shows it is busy until the answer is back.
+  // ── Zoom (like the UCSC Genome Browser) ─────────────────────────────────────────────────
+  // The point the API centers its window on: the gene start, the region midpoint or the variant.
+  function centerOf(data, mode) {
+    const r = data.region;
+    if (r.start > 0) return Math.round((r.start + r.end) / 2);
+    if (mode === "region" && data.query_region) return Math.round((data.query_region.start + data.query_region.end) / 2);
+    return r.end - DEFAULT_HALF_WINDOW;
+  }
+
+  // The window of this half width around zoomCenter, placed as the API places it.
+  function windowOf(half) {
+    const start = Math.max(0, zoomCenter - half);
+    const end = lastData.query_region ? start + 2 * half : zoomCenter + half;
+    return { chrom: loadedRegion.chrom, start, end };
+  }
+
+  function describeShown(data = lastData) {
+    const r = shownRegion;
+    const mb = ((r.end - r.start) / 1e6).toLocaleString(undefined, { maximumFractionDigits: 3 });
+    const shown = `chr${r.chrom}:${r.start.toLocaleString()}–${r.end.toLocaleString()} (${mb} Mb)`;
+    const q = data.query_region;
+    plotSub.textContent = q
+      ? `Query: chr${q.chrom}:${q.start.toLocaleString()}–${q.end.toLocaleString()}. The plots show ${shown}.`
+      : `The plots show ${shown}.`;
+    const span = r.end - r.start;
+    zoomEl.hidden = false;
+    zoomEl.querySelectorAll("button").forEach((b) => {
+      const f = b.dataset.zoom;
+      b.disabled = f === "reset" ? span === 2 * DEFAULT_HALF_WINDOW : Number(f) < 1 ? span <= MIN_SPAN : span >= MAX_SPAN;
+    });
+  }
+
+  // Zoom in within the loaded data by moving every panel's axis; zooming out past it fetches the
+  // wider window (GWAS panels from /api/locus/multi-track, checked QTL phenotypes per phenotype).
+  async function zoomTo(half) {
+    if (!lastData) return;
+    const span = Math.min(MAX_SPAN, Math.max(MIN_SPAN, 2 * Math.round(half)));
+    const next = windowOf(span / 2);
+    const previous = shownRegion;
+    shownRegion = next;
+    if (next.start >= loadedRegion.start && next.end <= loadedRegion.end) {
+      MultiTrackPlot.setView(next, [tracksEl, qtlPanelsEl]);
+      describeShown();
+      return;
+    }
+    zoomEl.querySelectorAll("button").forEach((b) => { b.disabled = true; });
+    try {
+      const gwasKeys = lastDatasets.filter((k) => k.startsWith("gwas:"));
+      let region = next;
+      let gwasTracks = [];
+      if (gwasKeys.length) {
+        tracksEl.innerHTML = MultiTrackPlot.loadingMarkup("Loading the wider window…");
+        const params = new URLSearchParams(lastParams);
+        params.set("datasets", gwasKeys.join(","));
+        params.set("half_window", String(span / 2));
+        const resp = await fetch("/api/locus/multi-track?" + params.toString());
+        if (!resp.ok) throw new Error((await resp.json()).error || "request failed");
+        const data = await resp.json();
+        region = data.region;
+        gwasTracks = data.tracks;
+      }
+      loadedRegion = region;
+      shownRegion = region;
+      lastData = { ...lastData, region, tracks: [...lastData.tracks.filter((t) => t.kind !== "gwas"), ...gwasTracks] };
+      MultiTrackPlot.setView(region);
+      describeShown();
+      renderGwas();
+      const checked = qtlTableEl.querySelector(".qtl-pheno-checkbox:checked");
+      if (checked && checkedRows.length) checked.dispatchEvent(new Event("change"));
+    } catch (e) {
+      shownRegion = previous;
+      MultiTrackPlot.setView(previous);
+      renderGwas();
+      describeShown();
+      plotSub.textContent += ` The wider window could not be loaded (${e.message || "please try again"}).`;
+    }
+  }
+
+  zoomEl.addEventListener("click", (ev) => {
+    const f = ev.target.closest("button")?.dataset.zoom;
+    if (!f || !shownRegion) return;
+    zoomTo(f === "reset" ? DEFAULT_HALF_WINDOW : ((shownRegion.end - shownRegion.start) * Number(f)) / 2);
+  });
+
+  runBtn.addEventListener("click", async () => {
+    if (runBtn.disabled) return;
+    const label = runBtn.textContent;
+    runBtn.disabled = true;
+    runBtn.textContent = "Loading…";
+    try {
+      await runLocusView();
+    } finally {
+      runBtn.disabled = false;
+      runBtn.textContent = label;
+    }
   });
 
   applyLocusModeVisibility();

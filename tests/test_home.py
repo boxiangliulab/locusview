@@ -136,7 +136,7 @@ def test_home_stats_show_publications_tissues_and_cell_types() -> None:
     response = _client(catalog_stats=CatalogStats(32, 55, 117, 54_992_778_751)).get("/")
     assert (
         '<span class="brand-name">LocusHub</span>：<span class="accent">'
-        'Explore QTL associations across cell types and tissues</span>'
+        'Explore QTL and GWAS associations across contexts</span>'
     ) in response.text
     for value, label in (
         ("32", "Datasources"), ("55", "Tissue / sample contexts"),
@@ -247,3 +247,8 @@ def test_body_map_no_contexts_all_unavailable() -> None:
     response = _client().get("/")
     assert "unavailable" in response.text
     assert "/static/js/body-map.js" in response.text
+
+
+def test_home_intro_mentions_finemapping() -> None:
+    html = TestClient(create_app(repository=FakeQtlRepository())).get("/").text
+    assert "SuSiE credible sets" in html and "posterior inclusion probability (PIP)" in html

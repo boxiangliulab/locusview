@@ -123,6 +123,23 @@ class EqtlAssociation:
     # legitimately contain variants tested against several different phenotypes at once.
     phenotype_id: str | None = None
     median_tpm: float | None = None
+    # The shard row's own id, filled by :meth:`~PostgresQtlRepository.associations_for_phenotype`
+    # only. Fine-mapping members reference it, so it joins the two without comparing alleles.
+    snp_id: int | None = None
+
+
+@dataclass(frozen=True)
+class CredibleSet:
+    """One fine-mapped credible set of a phenotype. ``members`` are ``(snp_id, pip)``: ``snp_id``
+    is the :attr:`EqtlAssociation.snp_id` it belongs to, or ``None`` for a member the association
+    table doesn't carry (indels, which the QTL import excludes). ``top_position`` is the position
+    of the highest-PIP member, whether or not the association table carries it."""
+
+    source_id: str
+    size: int
+    min_r2: float | None
+    members: tuple[tuple[int | None, float], ...]
+    top_position: int | None = None
 
 
 @dataclass(frozen=True)
@@ -313,6 +330,12 @@ class QtlRepository(Protocol):
         can't afford this for a whole window at once)."""
         ...
 
+    def credible_sets(self, dataset_id: int, phenotype_id: str) -> list[CredibleSet] | None:
+        """One phenotype's fine-mapped credible sets, or ``None`` when the dataset has no (fully
+        imported) fine-mapping results at all — as opposed to ``[]``, fine-mapped but no credible
+        set for this phenotype."""
+        ...
+
     def associations_for_rsid(
         self, rs_id: int, dataset_ids: Sequence[int], gene_id: int | None = None
     ) -> list[EqtlAssociation]:
@@ -358,7 +381,7 @@ _ENSG = re.compile(r"^ENSG0*(\d+)$", re.IGNORECASE)
 
 
 def _parse_peak_id(phenotype_id: str | None) -> tuple[str, int, int] | None:
-    """Parse a caQTL peak id (``"chr1_628997_629498"``) into ``(chrom, start, end)``.
+    """Parse an interval id (``"chr1_628997_629498[:name]"``) into ``(chrom, start, end)``.
 
     Returns ``None`` for anything else — a gene id, an sQTL splice-cluster id, or a malformed
     peak — so callers can fall back to placing the phenotype by its gene. ``chrom`` comes back
@@ -366,7 +389,9 @@ def _parse_peak_id(phenotype_id: str | None) -> tuple[str, int, int] | None:
     """
     if not phenotype_id:
         return None
-    match = re.fullmatch(r"(chr)?([0-9]{1,2}|MT|[XYM])_([0-9]+)_([0-9]+)", phenotype_id)
+    match = re.fullmatch(
+        r"(chr)?([0-9]{1,2}|MT|[XYM])_([0-9]+)_([0-9]+)(?::.+)?", phenotype_id
+    )
     if match is None:
         return None
     return match.group(2), int(match.group(3)), int(match.group(4))
@@ -488,6 +513,7 @@ class FakeQtlRepository:
         gwas_associations: Sequence[GwasAssociation] | None = None,
         qtl_contexts: Sequence[QtlContextEntry] | None = None,
         catalog_stats: CatalogStats | None = None,
+        credible_sets: dict[int, dict[str, list[CredibleSet]]] | None = None,
     ) -> None:
         """Store the canned rows each method below filters/scans in memory — no DB, no network."""
         self._datasets = list(datasets or ())
@@ -498,6 +524,7 @@ class FakeQtlRepository:
         self._gwas_associations = list(gwas_associations or ())
         self._qtl_contexts = list(qtl_contexts or ())
         self._catalog_stats = catalog_stats
+        self._credible_sets = dict(credible_sets or {})
 
     def datasets(self) -> list[Dataset]:
         """See :meth:`QtlRepository.datasets`."""
@@ -730,6 +757,11 @@ class FakeQtlRepository:
             and str(a.chrom) == chrom
             and start <= a.position <= end
         ]
+
+    def credible_sets(self, dataset_id: int, phenotype_id: str) -> list[CredibleSet] | None:
+        """See :meth:`QtlRepository.credible_sets`."""
+        dataset = self._credible_sets.get(dataset_id)
+        return None if dataset is None else list(dataset.get(phenotype_id, ()))
 
     def associations_for_rsid(
         self, rs_id: int, dataset_ids: Sequence[int], gene_id: int | None = None

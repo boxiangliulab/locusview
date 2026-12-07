@@ -344,7 +344,7 @@ def test_gene_track_returns_overlapping_genes_and_coordinates() -> None:
     assert [g["symbol"] for g in body["genes"]] == ["SPAN", "LEFT", "RIGHT"]
     assert body["genes"][0]["start"] == 20  # preserve actual bounds for the tooltip
     assert body["genes"][0]["strand"] == "-"
-    assert body["annotation"] == "GENCODE v39 · GRCh38"
+    assert body["annotation"] == "GENCODE v39 (GRCh38)"
     assert body["truncated"] is False
 
 

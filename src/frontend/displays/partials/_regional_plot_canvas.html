@@ -1,7 +1,7 @@
 {# The plot canvas + legend + caveat only (no tissue/population controls) — shared by
    partials/_regional_plot.html (gene page, owns its own controls) and browser.html (controls
    live in the sidebar instead). Loads Plotly + regional-plot.js exactly once per page. #}
-<div id="lv-plot"><p class="muted">Loading&hellip;</p></div>
+<div id="lv-plot"><div class="lv-loading" role="status" aria-live="polite"><span class="lv-spinner" aria-hidden="true"></span>Loading plot…</div></div>
 <div class="legend">
   <span><span class="swatch" style="background:#f97316"></span>lead (click any point to re-pick)</span>
   <span data-ld-context><span class="swatch" style="background:#DB3D11"></span>0.8&ndash;1.0</span>

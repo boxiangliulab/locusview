@@ -45,8 +45,10 @@ _VARIANT_WINDOW = 1_000_000
 # own span instead). Anchored to gene *start*, not the gene body, per the product spec.
 _GENE_WINDOW = 1_000_000
 
-# Region queries use a fixed 3 Mb display window, separate from phenotype selection bounds.
-_REGION_HALF_WINDOW = 1_500_000
+# Region queries display 2 Mb around the query midpoint, separate from phenotype selection bounds.
+_REGION_HALF_WINDOW = 1_000_000
+# The Data Browser's zoom buttons ask for other windows (half_window): from 10 kb up to the 10 Mb cap.
+_MIN_HALF_WINDOW = 5_000
 
 # User-supplied region requests are allowed up to the largest window exercised against the live
 # database (~7 seconds for GWAS at 10 Mb). This prevents an accidental chromosome-scale scan while
@@ -225,6 +227,9 @@ def _track_variants(assocs: Sequence[_A], lead: _A | None) -> list[dict[str, obj
             )
         if isinstance(a, EqtlAssociation):
             row["phenotype_id"] = a.phenotype_id
+            # Joins the point to /api/locus/qtl-finemapping's members, client-side.
+            if a.snp_id is not None:
+                row["id"] = a.snp_id
         out.append(row)
     return out
 
@@ -397,7 +402,7 @@ def router(repo: QtlRepository) -> APIRouter:
             {
                 "genes": [asdict(g) for g in genes[:1000]],
                 "truncated": len(genes) > 1000,
-                "annotation": "GENCODE v39 · GRCh38",
+                "annotation": "GENCODE v39 (GRCh38)",
             }
         )
 
@@ -540,6 +545,7 @@ def router(repo: QtlRepository) -> APIRouter:
         end: int | None = None,
         rsid: int | None = None,
         position: int | None = None,
+        half_window: int | None = None,
     ) -> Response:
         """Stacked multi-panel feed for the Data Browser's three locus tabs: one track per
         selected QTL/GWAS dataset (``datasets`` = comma-separated ``qtl:<id>``/``gwas:<id>``
@@ -560,14 +566,22 @@ def router(repo: QtlRepository) -> APIRouter:
           beyond finding *which* phenotypes qualify.
         - **``region``**: a gene phenotype's strand-aware TSS, or a caQTL peak's
           midpoint, must fall inside the original query interval. All plots display a separate
-          fixed 3 Mb window centered on the query midpoint. Near chromosome start the window
-          shifts right to [0, 3 Mb], preserving the span.
+          2 Mb window centered on the query midpoint. Near chromosome start the window
+          shifts right to [0, 2 Mb], preserving the span.
         - **``variant``**: resolves the variant to a position first (``resolve_variant`` for a bare
           rsID, or the given ``chrom``/``position`` directly), then matches the phenotype list at
           that exact position the same way region mode does (still phenotype-only initially,
-          just position-bounded to one point before windowing). GWAS tracks use **variant position
-          +/-1 MB** (``_VARIANT_WINDOW``), while checked QTL phenotypes use +/-2 MB.
+          just position-bounded to one point before windowing). Every plot uses **variant
+          position +/-1 MB** (``_VARIANT_WINDOW``).
+
+        ``half_window`` (bp, optional) replaces the default half width of every mode's window; the
+        Data Browser's zoom buttons use it. It must lie between 5 kb and half the 10 Mb cap.
         """
+        if half_window is not None and not _MIN_HALF_WINDOW <= half_window <= _MAX_REGION_SPAN // 2:
+            return JSONResponse(
+                {"error": f"half_window must be between {_MIN_HALF_WINDOW:,} and {_MAX_REGION_SPAN // 2:,}"},
+                status_code=400,
+            )
         keys = list(dict.fromkeys(k.strip() for k in datasets.split(",") if k.strip()))
         if not keys:
             return JSONResponse(
@@ -596,8 +610,8 @@ def router(repo: QtlRepository) -> APIRouter:
             if resolved_gene is None:
                 return JSONResponse({"error": f"gene not found: {gene}"}, status_code=404)
             window_chrom = resolved_gene.chrom
-            window_start = max(0, resolved_gene.start - _GENE_WINDOW)
-            window_end = resolved_gene.start + _GENE_WINDOW
+            window_start = max(0, resolved_gene.start - (half_window or _GENE_WINDOW))
+            window_end = resolved_gene.start + (half_window or _GENE_WINDOW)
             label = resolved_gene.symbol
 
         elif locus_mode == "region":
@@ -609,8 +623,8 @@ def router(repo: QtlRepository) -> APIRouter:
                 return JSONResponse({"error": error}, status_code=400)
             center = (start + end) // 2
             window_chrom = chrom
-            window_start = max(0, center - _REGION_HALF_WINDOW)
-            window_end = window_start + 2 * _REGION_HALF_WINDOW
+            window_start = max(0, center - (half_window or _REGION_HALF_WINDOW))
+            window_end = window_start + 2 * (half_window or _REGION_HALF_WINDOW)
             label = f"chr{chrom}:{start}-{end}"
 
         elif locus_mode == "variant":
@@ -638,8 +652,8 @@ def router(repo: QtlRepository) -> APIRouter:
                     )
             except RepositoryTimeoutError:
                 return JSONResponse({"error": _QUERY_TIMEOUT_MESSAGE}, status_code=503)
-            window_start = max(0, center - _VARIANT_WINDOW)
-            window_end = center + _VARIANT_WINDOW
+            window_start = max(0, center - (half_window or _VARIANT_WINDOW))
+            window_end = center + (half_window or _VARIANT_WINDOW)
             label = f"chr{window_chrom}:{center} (+/-{_VARIANT_WINDOW // 1_000_000}MB)"
             query_variant = {"chrom": window_chrom, "position": center, "rs_id": rsid}
 
@@ -747,6 +761,34 @@ def router(repo: QtlRepository) -> APIRouter:
                     "code": "no_data",
                     "message": "No association variants were found in the displayed window.",
                 },
+            }
+        )
+
+    @router.get("/api/locus/qtl-finemapping")
+    def qtl_finemapping(dataset_id: int, phenotype_id: str) -> Response:
+        """One QTL phenotype's credible sets, fetched alongside ``/api/locus/qtl-phenotype`` so
+        neither waits for the other. Members are ``[id, pip]`` pairs, ``id`` matching a variant's
+        ``id`` there; members without an association row are only counted (``unplotted``)."""
+        if dataset_id < 0:
+            return JSONResponse({"error": "invalid dataset"}, status_code=400)
+        try:
+            sets = repo.credible_sets(dataset_id, phenotype_id)
+        except RepositoryTimeoutError:
+            return JSONResponse({"error": _QUERY_TIMEOUT_MESSAGE}, status_code=503)
+        return JSONResponse(
+            {
+                "available": sets is not None,
+                "credible_sets": [
+                    {
+                        "source_id": c.source_id,
+                        "size": c.size,
+                        "min_r2": c.min_r2,
+                        "top_position": c.top_position,
+                        "unplotted": sum(snp_id is None for snp_id, _ in c.members),
+                        "members": [[i, pip] for i, pip in c.members if i is not None],
+                    }
+                    for c in sets or ()
+                ],
             }
         )
 

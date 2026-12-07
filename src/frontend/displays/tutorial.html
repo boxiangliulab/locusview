@@ -50,7 +50,7 @@
   <div class="tutorial-steps">
     <div class="tutorial-step"><strong>1. Search data</strong><span>Enter a gene symbol, Ensembl ID, rsID, or chromosome position. Adjust the p-value threshold if needed.</span></div>
     <div class="tutorial-step"><strong>2. Choose a phenotype</strong><span>Click a QTL phenotype in the results table. Data browser opens with its dataset, context, and locus selected.</span></div>
-    <div class="tutorial-step"><strong>3. Explore the plot</strong><span>The selected phenotype's LocusZoom plot loads automatically. Its blue badge shows the QTL type; the title shows source project ID, context, and phenotype.</span></div>
+    <div class="tutorial-step"><strong>3. Explore the plot</strong><span>The selected phenotype's LocusZoom plot loads automatically. Its badge shows the QTL type; the title shows source project ID, context, and phenotype. Fine-mapped phenotypes also show their <a href="#fine-mapping">credible sets</a>.</span></div>
   </div>
 
   <section class="tutorial-section tutorial-api" id="browse-directly">
@@ -61,6 +61,40 @@
       immediately; check rows in the QTL results table to draw individual phenotype plots. A
       variant search in Search data includes GWAS results, but GWAS rows have no phenotype link.
     </p>
+  </section>
+
+  <section class="tutorial-section tutorial-api" id="fine-mapping">
+    <h2>Read the fine-mapping results</h2>
+    <p>
+      SuSiE fine-mapping narrows a QTL signal down to credible sets. A 95% credible set is a group of
+      variants that together have at least a 95% probability of containing a causal variant, and one
+      phenotype can have several, one per independent signal. The posterior inclusion probability
+      (PIP) runs from 0 to 1 and measures how likely each variant is to be causal.
+    </p>
+
+    <h3>Before you click</h3>
+    <ul>
+      <li>Every variant is drawn the same way. The color shows LD with the lead variant of the phenotype, which is the orange diamond.</li>
+      <li>Each colored dashed line marks the variant with the highest PIP in one credible set. The legend on the right lists the sets in the same colors. For example, <code>CS2 (40 of 43)</code> means that 40 of the 43 variants in the second credible set are plotted.</li>
+      <li>Only credible sets that pass the source's purity filter are shown, because the source (for example GTEx) does not publish the others. A set fails this filter when its variants are not in strong LD with each other. A clear peak without a dashed line can therefore still be a real signal whose credible set was removed.</li>
+      <li>The sets are numbered in order here, so <code>CS1</code> is the first set shown. The source may number the same set differently, for example when its first set was removed by the purity filter.</li>
+      <li>The variants that are not plotted are mostly insertions and deletions, which have no QTL statistics here. A dashed line can therefore stand where there is no point.</li>
+    </ul>
+
+    <h3>Focus one credible set</h3>
+    <ul>
+      <li>Click a credible set in the legend. Only its variants stay colored and everything else turns gray. Click it again to return to the default view, or click another set to switch.</li>
+      <li>The purple point is the SNP with the highest PIP in the set, and the other variants are colored by their LD with it. If that SNP is not in the LD panel, the SNP with the next highest PIP is used, and the line above the plot says which one.</li>
+      <li>A larger point has a higher PIP. Sizes follow the PIP legend in steps of 0.2; hover over a point for the exact value.</li>
+      <li>A set with a single plotted variant is shown in red. A set is dark blue when no LD is available for it.</li>
+    </ul>
+
+    <h3>When there are no credible sets</h3>
+    <ul>
+      <li><strong>No fine-mapping data</strong> means that the dataset has no fine-mapping results in LocusHub. This currently applies to all GWAS plots.</li>
+      <li><strong>No credible set for this phenotype</strong> means that the dataset was fine-mapped but no credible set is available for this phenotype, for example because every set failed the purity filter.</li>
+      <li><strong>Fine-mapping lookup failed</strong> means that the request did not finish. Select the phenotype again to retry.</li>
+    </ul>
   </section>
 
   <section class="tutorial-section tutorial-api" id="request-from-api">
@@ -96,8 +130,8 @@ print(data["type"], data["n_contexts"], "contexts,", data["n_rows"], "rows")
 
 # The same table as the Search data page, row for row
 df = pd.DataFrame(data["rows"])</code></pre>
-    <p>Try it in the browser: <a href="/api/search-data?q=TP53&amp;p={{ default_p }}"><code>/api/search-data?q=TP53&amp;p={{ default_p }}</code></a>
-      &middot; interactive reference: <a href="/docs">/docs</a></p>
+    <p>Try it in the browser: <a href="/api/search-data?q=TP53&amp;p={{ default_p }}"><code>/api/search-data?q=TP53&amp;p={{ default_p }}</code></a>.
+      The interactive reference is at <a href="/docs">/docs</a>.</p>
 
     <h3>Response</h3>
     <ul>

@@ -6,12 +6,14 @@ import pytest
 from fastapi.testclient import TestClient
 
 from locusview.requestinfo import (
+    CredibleSet,
     Dataset,
     EqtlAssociation,
     FakeQtlRepository,
     Gene,
     GwasAssociation,
     GwasDataset,
+    RepositoryTimeoutError,
 )
 from locusview.web import create_app
 
@@ -590,7 +592,7 @@ def test_region_filters_original_interval_by_tss_and_peak_center() -> None:
         ],
         gwas_datasets=[GwasDataset(1, "Trait", "EUR", "Test", "TEST")],
         gwas_associations=[
-            GwasAssociation(1, 1, 2900000, 1e-9, 0.1, 0.05),
+            GwasAssociation(1, 1, 1900000, 1e-9, 0.1, 0.05),
             GwasAssociation(1, 1, 3000001, 1e-9, 0.1, 0.05),
         ],
     )
@@ -608,7 +610,7 @@ def test_region_filters_original_interval_by_tss_and_peak_center() -> None:
     assert response.status_code == 200
     body = response.json()
     assert body["query_region"] == {"chrom": "1", "start": 10000, "end": 20000}
-    assert body["region"] == {"chrom": "1", "start": 0, "end": 3000000}
+    assert body["region"] == {"chrom": "1", "start": 0, "end": 2000000}
     tracks = {t["key"]: t for t in body["tracks"]}
     assert {p["phenotype_id"] for p in tracks["qtl:1"]["phenotypes"]} == {
         "ENSG1",
@@ -617,18 +619,19 @@ def test_region_filters_original_interval_by_tss_and_peak_center() -> None:
         "ENSG7",
     }
     assert [p["phenotype_id"] for p in tracks["qtl:2"]["phenotypes"]] == ["chr1_10000_10040"]
-    assert [v["position"] for v in tracks["gwas:1"]["variants"]] == [2900000]
+    assert [v["position"] for v in tracks["gwas:1"]["variants"]] == [1900000]
 
 
 @pytest.mark.parametrize(
     "start,end,expected",
     [
-        (10000, 20000, (0, 3000000)),
-        (10000000, 12000000, (9500000, 12500000)),
-        (1500000, 1500000, (0, 3000000)),
+        (10000, 20000, (0, 2000000)),
+        (10000000, 12000000, (10000000, 12000000)),
+        (1500000, 1500000, (500000, 2500000)),
+        (500000, 500000, (0, 2000000)),
     ],
 )
-def test_region_display_is_fixed_three_mb(start: int, end: int, expected: tuple[int, int]) -> None:
+def test_region_display_is_two_mb(start: int, end: int, expected: tuple[int, int]) -> None:
     body = (
         _client()
         .get(
@@ -644,3 +647,97 @@ def test_region_display_is_fixed_three_mb(start: int, end: int, expected: tuple[
         .json()
     )
     assert (body["region"]["start"], body["region"]["end"]) == expected
+
+
+# ── /api/locus/qtl-finemapping (credible sets of one phenotype) ─────────────────────────────────
+
+
+def _finemapping_client() -> TestClient:
+    sets = [CredibleSet("L1", 3, 0.9, ((11, 0.7), (None, 0.2), (12, 0.1)), 123)]
+    return TestClient(
+        create_app(repository=FakeQtlRepository(credible_sets={1: {"ENSG1.2": sets}}))
+    )
+
+
+def _finemapping(dataset_id: int, phenotype_id: str) -> dict[str, object]:
+    response = _finemapping_client().get(
+        "/api/locus/qtl-finemapping",
+        params={"dataset_id": dataset_id, "phenotype_id": phenotype_id},
+    )
+    assert response.status_code == 200
+    payload: dict[str, object] = response.json()
+    return payload
+
+
+def test_qtl_finemapping_returns_members_by_association_id() -> None:
+    assert _finemapping(1, "ENSG1.2") == {
+        "available": True,
+        "credible_sets": [
+            {
+                "source_id": "L1",
+                "size": 3,
+                "min_r2": 0.9,
+                "top_position": 123,
+                "unplotted": 1,
+                "members": [[11, 0.7], [12, 0.1]],
+            }
+        ],
+    }
+
+
+def test_qtl_finemapping_distinguishes_no_data_from_no_credible_set() -> None:
+    assert _finemapping(1, "other") == {"available": True, "credible_sets": []}
+    assert _finemapping(2, "ENSG1.2") == {"available": False, "credible_sets": []}
+
+
+def test_qtl_finemapping_rejects_bad_dataset_and_reports_timeouts() -> None:
+    params = {"dataset_id": -1, "phenotype_id": "x"}
+    assert _finemapping_client().get("/api/locus/qtl-finemapping", params=params).status_code == 400
+
+    class SlowRepository(FakeQtlRepository):
+        def credible_sets(self, dataset_id: int, phenotype_id: str) -> list[CredibleSet] | None:
+            raise RepositoryTimeoutError("slow")
+
+    response = TestClient(create_app(repository=SlowRepository())).get(
+        "/api/locus/qtl-finemapping", params={"dataset_id": 1, "phenotype_id": "x"}
+    )
+    assert response.status_code == 503
+
+
+def test_qtl_phenotype_variants_carry_the_association_id() -> None:
+    association = EqtlAssociation(
+        1, 1, 5, 17, 100, 1e-9, 0.5, 0.1, "C", "T", phenotype_id="P", snp_id=42
+    )
+    response = TestClient(create_app(repository=FakeQtlRepository(associations=[association]))).get(
+        "/api/locus/qtl-phenotype",
+        params={"dataset_id": 1, "phenotype_id": "P", "chrom": "17", "start": 1, "end": 200},
+    )
+    assert response.json()["variants"][0]["id"] == 42
+
+
+def test_browser_script_loads_finemapping() -> None:
+    script = TestClient(create_app(repository=FakeQtlRepository())).get(
+        "/static/js/multi-track-plot.js"
+    )
+    assert "/api/locus/qtl-finemapping" in script.text
+    assert "No fine-mapping data" in script.text
+
+
+@pytest.mark.parametrize(
+    "params,expected",
+    [
+        ({"locus_mode": "region", "chrom": "17", "start": 10000000, "end": 12000000}, (10750000, 11250000)),
+        ({"locus_mode": "region", "chrom": "17", "start": 10000, "end": 20000}, (0, 500000)),
+        ({"locus_mode": "variant", "chrom": "17", "position": 7676154}, (7426154, 7926154)),
+    ],
+)
+def test_zoom_half_window_sets_the_display_window(params: dict[str, object], expected: tuple[int, int]) -> None:
+    body = _client().get("/api/locus/multi-track", params={**params, "datasets": "qtl:1", "half_window": 250000}).json()
+    assert (body["region"]["start"], body["region"]["end"]) == expected
+
+
+@pytest.mark.parametrize("half_window", [100, 5_000_001])
+def test_zoom_half_window_outside_limits_is_rejected(half_window: int) -> None:
+    response = _client().get("/api/locus/multi-track", params={
+        "locus_mode": "variant", "chrom": "17", "position": 7676154, "datasets": "qtl:1", "half_window": half_window})
+    assert response.status_code == 400 and "half_window" in response.json()["error"]

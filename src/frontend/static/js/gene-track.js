@@ -69,7 +69,7 @@ const GeneTrack = (() => {
           length >= 1000 ? `${(length / 1000).toFixed(1)} kb` : `${length} bp`;
         const strand = g.strand === '+' ? 'Forward strand (+)' : g.strand === '-' ? 'Reverse strand (−)' : 'Strand unknown';
         const hover = `<b>${escape(g.symbol)}</b><br>${escape(g.ensembl_id)}<br>` +
-          `chr${escape(g.chrom)}:${g.start.toLocaleString()}–${g.end.toLocaleString()}<br>${strand} · ${size}`;
+          `chr${escape(g.chrom)}:${g.start.toLocaleString()}–${g.end.toLocaleString()}<br>${strand}, ${size}`;
         linesX.push(bp(left), bp(right), null);
         linesY.push(y, y, null);
         // Terminal ticks mark real gene boundaries; clipped genes continue beyond the viewport.
@@ -140,6 +140,8 @@ const GeneTrack = (() => {
     state.button.setAttribute('aria-expanded', String(state.expanded));
     state.button.setAttribute('aria-label', state.expanded ? 'Collapse gene track' : 'Expand gene track to show more genes');
     state.button.style.top = `${top}px`;
+    // Stay inside the plot when the panel has a legend column on its right.
+    if (state.layout.margin.r > 60) state.button.style.right = `${state.layout.margin.r}px`;
   }
 
   async function draw(state, range) {
@@ -149,7 +151,7 @@ const GeneTrack = (() => {
     const [start, end] = range.map(v => Math.max(0, Math.round(v * 1e6)));
     let payload;
     try { payload = await load(state.region.chrom, start, end); }
-    catch { payload = { genes: [], message: 'Gene annotation unavailable · zoom or rerun to retry' }; }
+    catch { payload = { genes: [], message: 'Gene annotation is unavailable. Zoom or rerun to retry.' }; }
     if (states.get(state.div) !== state || state.serial !== serial || !state.div.isConnected) return;
     const region = { ...state.region, start, end };
     const margin = { ...state.layout.margin, t: 12, b: 44 };
@@ -162,16 +164,15 @@ const GeneTrack = (() => {
     const total = associationHeight + gap + geneHeight;
     const headerY = (geneHeight + 24) / total;
     const hasControl = Boolean(genes.hidden || state.expanded) && !genes.message;
-    const count = genes.hidden || genes.truncated ? `${genes.count} of ${genes.truncated ? '1,000+' : genes.total}` : `${genes.total}`;
-    const detail = genes.message ? ` · ${genes.message}` : (genes.hidden ? ' · zoom in for detail' : '');
+    const detail = genes.message ? `  <span style="color:#7b899c">${genes.message}</span>` : '';
     const compactHeader = width < 620;
     const annotations = [
       { xref: 'paper', yref: 'paper', x: 0, y: headerY, xanchor: 'left', yanchor: 'middle',
-        text: `<b>Genes</b>  <span style="color:#7b899c">${count}${compactHeader ? '' : detail}</span>`,
+        text: `<b>Genes</b>${compactHeader ? '' : detail}`,
         showarrow: false, font: { size: 11, color: '#334155', family: fontFamily } },
       { xref: 'paper', yref: 'paper', x: 1, y: headerY, xanchor: 'right', yanchor: 'middle',
         xshift: hasControl ? -83 : 0,
-        text: compactHeader ? 'GRCh38' : 'GENCODE v39 · GRCh38 · gene spans',
+        text: compactHeader ? 'GRCh38' : 'GENCODE v39 (GRCh38)',
         showarrow: false, font: { size: 10, color: '#94a3b8', family: fontFamily } },
     ];
     if (genes.message && compactHeader) annotations.push({ xref: 'paper', yref: 'y2', x: 0.5, y: 0,

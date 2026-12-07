@@ -93,7 +93,7 @@ def test_phenotype_links_target_the_matching_context_and_plot() -> None:
 
 def test_rsid_search_lists_every_dataset_with_a_hit_best_first() -> None:
     html = _get({"q": "rs1042522", "p": "1"})
-    assert "rs1042522 · chr17:7,676,154" in html
+    assert "rs1042522 (chr17:7,676,154)" in html
     assert "3 of 4 datasets" in html  # 3 QTL contexts + 1 GWAS searched; dataset 3 has no hit
     # Most significant first: GWAS 5e-12, Whole_Blood 1e-9, Liver 2e-2.
     assert html.index("Basophil count") < html.index("Whole_Blood") < html.index("Liver")

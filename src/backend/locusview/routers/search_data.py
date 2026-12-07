@@ -340,7 +340,7 @@ def _search(repo: QtlRepository, query: str, datasets: str, p: str) -> SearchOut
                 out.status, out.message = 404, f"{parsed.rsid} was not found."
                 return out
             (v_chrom, v_pos), rsid = resolved, parsed.rsid
-            out.title = f"{rsid} · chr{v_chrom}:{v_pos:,}"
+            out.title = f"{rsid} (chr{v_chrom}:{v_pos:,})"
         else:
             assert parsed.chrom is not None and parsed.position is not None
             v_chrom, v_pos = parsed.chrom, parsed.position  # parse_query checked CHROMS

@@ -83,3 +83,17 @@ def test_tutorial_dataset_tables_have_no_api_key_column() -> None:
     assert "API key" not in html
     for key in ("qtl:1", "qtl:2", "qtl:3", "gwas:1"):
         assert f'<td class="mono">{key}</td>' not in html
+
+
+def test_tutorial_explains_finemapping() -> None:
+    html = _client().get("/tutorial").text
+    assert 'id="fine-mapping"' in html and 'href="#fine-mapping"' in html
+    assert "posterior inclusion probability" in html
+    assert "purity filter" in html  # sets the source removed are not shown
+    # The three legend messages, worded as on the plot (multi-track-plot.js).
+    for message in (
+        "No fine-mapping data",
+        "No credible set for this phenotype",
+        "Fine-mapping lookup failed",
+    ):
+        assert message in html

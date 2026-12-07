@@ -4,6 +4,8 @@
 // same script serves both "/api/gene/{key}/regional" (gene page) and "/api/locus/regional"
 // (Data Browser, region/variant modes) — see routers/locus.py.
 const LocusPlot = (() => {
+  const PLOT_FONT = '"Helvetica Neue", Helvetica, Arial, sans-serif';
+  const POINT_OUTLINE = { width: 0.6, color: "rgba(0, 0, 0, 0.3)" }; // a thin, semi-transparent black ring
   const LD_BINS = [[0.2, "#463699"], [0.4, "#26BCE1"], [0.6, "#6EFE68"], [0.8, "#F8C32A"], [1.01, "#DB3D11"]];
   const LEAD_COLOR = "#f97316", TRACK_COLOR = "#015a84", NO_RSID_COLOR = "#AAAAAA";
 
@@ -37,18 +39,18 @@ const LocusPlot = (() => {
       customdata: v.map(d => [d.rs_id, d.pvalue, hasLd ? r2label(d.r2) : "", d.gene_id, d.position]),
       marker: {
         color: v.map(d => d.color || (d.is_lead ? LEAD_COLOR : TRACK_COLOR)),
-        size: v.map(d => d.is_lead ? 12 : 7),
-        symbol: v.map(d => d.is_lead ? "diamond" : "circle"), line: { width: 0 },
+        size: v.map(d => d.is_lead ? 14.6 : 8.5),
+        symbol: v.map(d => d.is_lead ? "diamond" : "circle"), line: POINT_OUTLINE,
       },
-      hovertemplate: "rs%{customdata[0]} · chr" + data.region.chrom +
-        ":%{customdata[4]:,}<br>p=%{customdata[1]:.2e}" +
-        (hasLd ? " · r²=%{customdata[2]}" : "") + "<extra></extra>",
+      hovertemplate: "rs%{customdata[0]} (chr" + data.region.chrom +
+        ":%{customdata[4]:,})<br>p=%{customdata[1]:.2e}" +
+        (hasLd ? "<br>r²=%{customdata[2]}" : "") + "<extra></extra>",
     }];
     const layout = {
       margin: { t: 8, r: 8, b: 44, l: 56 }, hovermode: "closest",
       xaxis: { range: [data.region.start / 1e6, data.region.end / 1e6], title: "chr" + data.region.chrom + " (Mb)", gridcolor: "#f1f5f9", zeroline: false },
       yaxis: { title: "-log10(P)", gridcolor: "#f1f5f9", zeroline: false },
-      plot_bgcolor: "#ffffff", paper_bgcolor: "#ffffff", font: { color: "#334155", size: 12 },
+      plot_bgcolor: "#ffffff", paper_bgcolor: "#ffffff", font: { color: "#334155", size: 12, family: PLOT_FONT },
       shapes: [{ type: "line", xref: "paper", x0: 0, x1: 1, y0: 7.301, y1: 7.301,
                  line: { color: "#94a3b8", width: 1, dash: "dot" } }],
     };
@@ -87,7 +89,7 @@ const LocusPlot = (() => {
 
   // Fetch this state's endpoint for the current tissue/population selection and render it.
   async function load(state) {
-    state.plotDiv.style.opacity = "0.4";
+    state.plotDiv.classList.add("lv-plot-busy");
     const u = withQuery(
       state.endpointBase,
       "tissue=" + state.tissueSel.value + "&population=" + encodeURIComponent(state.popSel.value)
@@ -107,7 +109,7 @@ const LocusPlot = (() => {
       }
       state.plotDiv.innerHTML = "<p class='muted'>No plot data for this tissue.</p>";
     }
-    state.plotDiv.style.opacity = "1";
+    state.plotDiv.classList.remove("lv-plot-busy");
   }
 
   // Wire up one regional-plot container: bind the tissue/population selects and load the

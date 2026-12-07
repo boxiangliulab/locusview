@@ -4,10 +4,6 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>{% block title %}LocusHub{% endblock %}</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:opsz,wght@6..144,1..1000&display=swap" />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" />
   <link rel="stylesheet" href="{{ asset('css/base.css') }}" />
   <!-- HTMX: lets us add interactivity without a JS build chain (ADR-0002). -->
   <script src="https://unpkg.com/htmx.org@2.0.3" crossorigin="anonymous"></script>
@@ -43,7 +39,7 @@
   <footer class="site-footer">
     <div class="site-footer-inner">
       <span class="site-footer-brand">Locus<span>Hub</span></span>
-      <span>LocusHub v{{ version }} &middot; Phase 1 &middot; data: QTL &amp; GWAS via the shared LocusCompare2 database</span>
+      <span>QTL and GWAS data come from the shared LocusCompare2 database.</span>
     </div>
   </footer>
 </body>

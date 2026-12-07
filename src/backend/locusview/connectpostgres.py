@@ -21,7 +21,7 @@ one, 2026-08 — see ``requestinfo.py``'s module docstring and ``docs/process/st
   several phenotypes per gene. For **caQTL-style** datasets (e.g. CIMA) ``gene_id`` is ``NULL`` on
   *every* row instead — phenotypes there are chromatin peaks, not genes, and ``phenotype_id`` is
   shaped ``"chr_start_end"`` (e.g. ``"chr1_628997_629498"``). :meth:`_is_peak_dataset` tells which
-  mode a given dataset is in — from the catalog's ``qtl_type``, since only caQTL is peak-shaped;
+  mode a given dataset is in — peak-shaped when the catalog's ``gene_id_mode`` is empty;
   :meth:`cis_associations` branches on it (matching by ``gene_id``, or by the gene's start falling
   inside the peak's range — see its docstring). ``phenotype_key`` on the shard is this table's
   ``id``.
@@ -30,9 +30,10 @@ one, 2026-08 — see ``requestinfo.py``'s module docstring and ``docs/process/st
   plus an ``ix_qtl_snp_{id}_phenotype_locus`` index on ``(chrom, start, "end")``. Peak lookups go
   through :meth:`_peak_phenotypes`, which filters **chromosome first, then the peak range**, so
   they ride that index instead of parsing ``phenotype_id`` with ``split_part`` (unindexable — it
-  scanned every peak row). **eQTL/sQTL/pQTL and every other type keep the original three columns**
+  scanned every peak row). **Gene-keyed types (``gene_id_mode`` set) keep the original three
+  columns**
   and must never take that branch — they resolve phenotypes purely through ``gencode_v39`` ->
-  ``gene_id``. That's why the branch is keyed on ``qtl_type`` (:meth:`_is_peak_dataset`) and not
+  ``gene_id``. That's why the branch is keyed on ``gene_id_mode`` (:meth:`_is_peak_dataset`) and not
   on ``gene_id`` being NULL: a non-caQTL dataset ingested with an empty ``gene_id`` column would
   otherwise be sent down the peak path, querying columns its table doesn't have.
 - ``gencode_v39`` — the real gene-annotation table: ``(gene_id_key, gene_name, gene_id, chr,
@@ -48,6 +49,11 @@ one, 2026-08 — see ``requestinfo.py``'s module docstring and ``docs/process/st
   rsID lookup path (see :meth:`associations_for_rsid`); also joined per-row by
   :meth:`cis_associations` — confirmed index-only-scan fast at that (gene-bounded) scale, see its
   docstring for the query-shape pitfall to avoid.
+- ``finemapping_lists`` — one row per QTL list with fine-mapping registered; results count only
+  when ``import_complete``. ``qtl_snp_{id}_finemapping_cs`` holds one row per credible set
+  (``phenotype_key`` -> the phenotype companion's ``id``) and ``qtl_snp_{id}_finemapping`` one row
+  per member (``credible_set_key``, ``snp_key`` -> the shard's ``id``, ``pip``). Both tables exist
+  only for fine-mapped lists. See :meth:`credible_sets`.
 - ``gwas_datasets`` -> ``gwas_lists`` -> ``gwas_snp_{id}`` — the GWAS side, same shard-per-id
   convention as the QTL tables above, but trait/population-keyed instead of gene-keyed: no
   ``_phenotype`` companion table, no gene concept at all. ``gwas_snp_{id}`` columns: ``(id, chrom,
@@ -79,7 +85,8 @@ live-tested performance envelope).
 from __future__ import annotations
 
 import re
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from typing import Any
 
 from locusview.requestinfo import (
@@ -87,6 +94,7 @@ from locusview.requestinfo import (
     POPULATIONS,
     CatalogStats,
     ConnectionFactory,
+    CredibleSet,
     Dataset,
     EqtlAssociation,
     Gene,
@@ -112,10 +120,15 @@ def _shard_table(qtl_list_id: int) -> str:
     return f"qtl_snp_{qtl_list_id}"
 
 
-# ``qtl_datasets.qtl_type`` values whose phenotypes are chromatin peaks (``chr_start_end``) rather
-# than genes — the only ones whose ``_phenotype`` companion carries chrom/start/end columns. Every
-# other type resolves its phenotypes through gencode_v39's gene id. See :meth:`_is_peak_dataset`.
-_PEAK_QTL_TYPES = frozenset({"caqtl"})
+# QTL types mapped per gene even when an old row has no ``gene_id_mode``.
+_GENE_QTL_TYPES = frozenset({"eqtl", "sqtl", "pqtl"})
+
+
+def _has_peaks(qtl_type: object, gene_id_mode: object) -> bool:
+    """Whether phenotypes are genomic intervals (``chr_start_end[:name]``) rather than genes: the
+    rule the LocusCompare2 loader stores them by. Only their ``_phenotype`` companion carries
+    chrom/start/end; a gene-keyed type (``gene_id_mode`` set) goes through gencode_v39 instead."""
+    return not gene_id_mode and str(qtl_type).strip().lower() not in _GENE_QTL_TYPES
 
 
 def _gene_key(gene_id: int) -> str:
@@ -129,6 +142,27 @@ def _gene_key(gene_id: int) -> str:
 def _phenotype_table(qtl_list_id: int) -> str:
     """Return the phenotype-companion table name for a ``qtl_lists.id``."""
     return f"{_shard_table(qtl_list_id)}_phenotype"
+
+
+def _rs_number(rsid: Any) -> int | None:
+    """``"rs12345"`` -> ``12345``; ``None`` for a variant without an rsID, which the mapping table
+    stores as ``"."`` (e.g. indels registered by the fine-mapping import)."""
+    match = _RS_PARTNER.match(str(rsid))
+    return int(match.group(1)) if match else None
+
+
+def _sqlstate(exc: Exception) -> str | None:
+    """The SQLSTATE of a pg8000 database error, if it carries one."""
+    detail = exc.args[0] if exc.args else None
+    code = detail.get("C") if isinstance(detail, dict) else None
+    return str(code) if code is not None else None
+
+
+def _credible_set_order(source_id: str) -> tuple[int, str]:
+    """Sort key of a source credible-set id by its trailing number: GTEx ``"2"``, eQTL Catalogue
+    ``"ENSG00000122477_L2"``."""
+    match = re.search(r"(\d+)$", source_id)
+    return (int(match.group(1)) if match else 0, source_id)
 
 
 def _gwas_shard_table(gwas_list_id: int) -> str:
@@ -179,7 +213,7 @@ def _row_to_eqtl_enriched(
     each matched ``phenotype_key`` back to its ``phenotype_id`` (built in ``cis_associations``'s
     first step, avoiding a second join here)."""
     rsid = row[7]
-    rs_id = int(str(rsid)[2:]) if rsid else None  # "rs12345" -> 12345
+    rs_id = _rs_number(rsid)
     return EqtlAssociation(
         dataset_id=dataset_id,
         gene_id=gene_id,
@@ -198,12 +232,12 @@ def _row_to_eqtl_enriched(
 def _row_to_eqtl_phenotype(
     dataset_id: int, gene_id: int, phenotype_id: str, row: Row
 ) -> EqtlAssociation:
-    """``row`` = ``(chrom, position, pval, beta, se, ref, alt, rsid)`` — same enrichment shape as
-    :func:`_row_to_eqtl_enriched`, for :meth:`PostgresQtlRepository.associations_for_phenotype`.
+    """``row`` = ``(chrom, position, pval, beta, se, ref, alt, rsid[, id])`` — same enrichment shape
+    as :func:`_row_to_eqtl_enriched`, for :meth:`PostgresQtlRepository.associations_for_phenotype`.
     No ``phenotype_map`` needed here (unlike that function): every row belongs to the one
     already-resolved ``phenotype_id`` the caller asked for."""
     rsid = row[7]
-    rs_id = int(str(rsid)[2:]) if rsid else None
+    rs_id = _rs_number(rsid)
     return EqtlAssociation(
         dataset_id=dataset_id,
         gene_id=gene_id,
@@ -216,6 +250,7 @@ def _row_to_eqtl_phenotype(
         ref=str(row[5]) if row[5] is not None else None,
         alt=str(row[6]) if row[6] is not None else None,
         phenotype_id=phenotype_id,
+        snp_id=_to_int(row[8]) if len(row) > 8 else None,
     )
 
 
@@ -238,17 +273,17 @@ class PostgresQtlRepository:
         cur.execute(sql, params)
         return list(cur.fetchall())
 
-    def _query(self, sql: str, params: Sequence[Any]) -> list[Row]:
-        """Open a connection, run one query, close the connection — the one-shot path most
-        methods use (multi-query methods open their own connection and call :meth:`_run`
-        directly instead, to reuse it across queries)."""
+    @contextmanager
+    def _session(self) -> Iterator[Any]:
+        """One connection for one or more queries, with database timeouts converted to
+        :class:`RepositoryTimeoutError`."""
         try:
             conn = self._connect()
         except (TimeoutError, OSError) as exc:
             raise RepositoryTimeoutError("database connection timed out") from exc
         try:
             try:
-                return self._run(conn, sql, params)
+                yield conn
             except (TimeoutError, OSError) as exc:
                 # pg8000 exposes socket read failures as built-in TimeoutError/OSError.  Convert
                 # them to the repository boundary the HTTP routes already handle; never reuse a
@@ -257,12 +292,18 @@ class PostgresQtlRepository:
             except Exception as exc:
                 # PostgreSQL's statement_timeout arrives through pg8000 as a database error
                 # (SQLSTATE 57014), not as a Python TimeoutError.
-                detail = exc.args[0] if exc.args else None
-                if isinstance(detail, dict) and detail.get("C") == "57014":
+                if _sqlstate(exc) == "57014":
                     raise RepositoryTimeoutError("database query timed out") from exc
                 raise
         finally:
             conn.close()
+
+    def _query(self, sql: str, params: Sequence[Any]) -> list[Row]:
+        """Open a connection, run one query, close the connection — the one-shot path most
+        methods use (multi-query methods use :meth:`_session`, or open their own connection,
+        and call :meth:`_run` directly instead, to reuse it across queries)."""
+        with self._session() as conn:
+            return self._run(conn, sql, params)
 
     def catalog_stats(self) -> CatalogStats:
         """Read Home counts without scanning every multi-billion-row QTL shard.
@@ -405,21 +446,17 @@ class PostgresQtlRepository:
         )
 
     def _is_peak_dataset(self, dataset_id: int) -> bool:
-        """Whether this shard's phenotypes are chromatin **peaks** (caQTL) rather than genes.
+        """Whether this shard's phenotypes are genomic intervals (peaks, CpGs) rather than genes.
 
-        Decided by the catalog's ``qtl_datasets.qtl_type``, *not* by whether ``gene_id`` happens
-        to be NULL: only the **caQTL** companions were rebuilt with ``chrom``/``start``/``end``
-        (2026-08), so every other QTL type — eQTL, sQTL, pQTL, whatever lands next — must take the
-        gene path even if its own ``gene_id`` column is unpopulated. Inferring "peak-shaped" from
-        NULL ``gene_id``s would send such a dataset down the peak branch and query columns its
-        table doesn't have.
+        Decided by the catalog (:func:`_has_peaks`), *not* by whether ``gene_id`` happens to be
+        NULL: only interval companions have ``chrom``/``start``/``end`` columns.
         """
         rows = self._query(
-            "SELECT d.qtl_type FROM qtl_lists l JOIN qtl_datasets d ON d.id = l.qtl_dataset_id "
-            "WHERE l.id = %s LIMIT 1",
+            "SELECT d.qtl_type, l.gene_id_mode FROM qtl_lists l "
+            "JOIN qtl_datasets d ON d.id = l.qtl_dataset_id WHERE l.id = %s LIMIT 1",
             (dataset_id,),
         )
-        return bool(rows) and str(rows[0][0]).strip().lower() in _PEAK_QTL_TYPES
+        return bool(rows) and _has_peaks(*rows[0])
 
     def _peak_phenotypes(
         self,
@@ -544,7 +581,7 @@ class PostgresQtlRepository:
         ``variant_rsid_mapping_raw`` join shape as :func:`_row_to_eqtl_enriched`, applied
         unconditionally by :meth:`gwas_associations_in_region` (see its docstring)."""
         rsid = row[7]
-        rs_id = int(str(rsid)[2:]) if rsid else None  # "rs12345" -> 12345
+        rs_id = _rs_number(rsid)
         return GwasAssociation(
             dataset_id=dataset_id,
             chrom=int(row[0]),
@@ -803,11 +840,11 @@ class PostgresQtlRepository:
         peak_ids = {
             int(r[0])
             for r in self._query(
-                "SELECT l.id, d.qtl_type FROM qtl_lists l "
+                "SELECT l.id, d.qtl_type, l.gene_id_mode FROM qtl_lists l "
                 "JOIN qtl_datasets d ON d.id = l.qtl_dataset_id WHERE l.id = ANY(%s)",
                 (list(dataset_ids),),
             )
-            if str(r[1]).strip().lower() in _PEAK_QTL_TYPES
+            if _has_peaks(r[1], r[2])
         }
         branches: list[str] = []
         params: list[Any] = []
@@ -843,7 +880,7 @@ class PostgresQtlRepository:
                     position=int(r[4]),
                     ref=str(r[5]) if r[5] is not None else None,
                     alt=str(r[6]) if r[6] is not None else None,
-                    rs_id=int(str(r[7])[2:]) if r[7] else None,  # "rs12345" -> 12345
+                    rs_id=_rs_number(r[7]),
                     pvalue=_to_float(r[8]),
                     beta=_to_float(r[9]),
                     median_tpm=_to_float(r[10]),
@@ -883,10 +920,10 @@ class PostgresQtlRepository:
             # phenotype index with a region-wide bitmap (millions of entries), timing out even
             # when this phenotype has only a few thousand variants.
             f"WITH phenotype_rows AS MATERIALIZED ("
-            f"SELECT chrom, position, pval, beta, se, ref, alt FROM {shard} "
+            f"SELECT id, chrom, position, pval, beta, se, ref, alt FROM {shard} "
             f"WHERE phenotype_key = %s) "
             f"SELECT s.chrom, s.position, s.pval, s.beta, s.se, s.ref, s.alt, "
-            f"COALESCE(v.rsid, vr.rsid) "
+            f"COALESCE(v.rsid, vr.rsid), s.id "
             f"FROM phenotype_rows s "
             f"LEFT JOIN variant_rsid_mapping_raw v "
             f"ON v.variant_id = 'chr' || s.chrom || '_' || s.position || '_' || s.ref || '_' "
@@ -899,6 +936,62 @@ class PostgresQtlRepository:
             (phenotype_key, chrom, start, end),
         )
         return [_row_to_eqtl_phenotype(dataset_id, gene_id, phenotype_id, r) for r in rows]
+
+    def credible_sets(self, dataset_id: int, phenotype_id: str) -> list[CredibleSet] | None:
+        """See :meth:`QtlRepository.credible_sets`.
+
+        ``finemapping_lists.import_complete`` decides whether results may be shown — the member
+        tables only exist for fine-mapped lists, and hold partial data until it is true. Members
+        are then read by index alone: the unique ``phenotype_id``, the credible-set table's unique
+        ``(phenotype_key, source_cs_id)``, and the member table's primary key, which starts with
+        ``credible_set_key``. ``snp_key`` is the association shard's own ``id``, so members need no
+        variant table; it is NULL for members that shard doesn't carry (indels). Only each set's
+        top member is looked up there, for its position (it may be such an indel): the ``CASE``
+        makes that one primary-key probe per set instead of one per member.
+        """
+        shard = _shard_table(dataset_id)
+        with self._session() as conn:
+            try:
+                status = self._run(
+                    conn,
+                    "SELECT import_complete FROM finemapping_lists WHERE qtl_list_id = %s",
+                    (dataset_id,),
+                )
+                if not status or not status[0][0]:
+                    return None
+                rows = self._run(
+                    conn,
+                    f"WITH members AS MATERIALIZED ("
+                    f"SELECT c.source_cs_id, c.cs_size, c.cs_min_r2, m.snp_key, m.pip, "
+                    f"m.variant_key, row_number() OVER "
+                    f"(PARTITION BY c.id ORDER BY m.pip DESC, m.variant_key) AS rank "
+                    f"FROM {_phenotype_table(dataset_id)} p "
+                    f"JOIN {shard}_finemapping_cs c ON c.phenotype_key = p.id "
+                    f"JOIN {shard}_finemapping m ON m.credible_set_key = c.id "
+                    f"WHERE p.phenotype_id = %s) "
+                    f"SELECT m.source_cs_id, m.cs_size, m.cs_min_r2, m.snp_key, m.pip, v.pos "
+                    f"FROM members m LEFT JOIN variant_rsid_mapping_raw v "
+                    f"ON v.id = CASE WHEN m.rank = 1 THEN m.variant_key END "
+                    f"ORDER BY m.pip DESC, m.rank",
+                    (phenotype_id,),
+                )
+            except Exception as exc:
+                if _sqlstate(exc) == "42P01":  # undefined_table: no fine-mapping schema here
+                    return None
+                raise
+        sets: dict[str, tuple[int, float | None, list[tuple[int | None, float]]]] = {}
+        tops: dict[str, int | None] = {}
+        for source_id, size, min_r2, snp_key, pip, top_position in rows:
+            entry = sets.setdefault(str(source_id), (int(size), _to_float(min_r2), []))
+            entry[2].append((_to_int(snp_key), float(pip)))
+            if top_position is not None:
+                tops[str(source_id)] = _to_int(top_position)
+        return [
+            CredibleSet(
+                source_id, *sets[source_id][:2], tuple(sets[source_id][2]), tops.get(source_id)
+            )
+            for source_id in sorted(sets, key=_credible_set_order)
+        ]
 
     def associations_for_rsid(
         self, rs_id: int, dataset_ids: Sequence[int], gene_id: int | None = None
@@ -1040,12 +1133,13 @@ def postgres_connection_factory() -> ConnectionFactory:
             user=settings.user,
             password=settings.password,
             database=settings.name,
-            timeout=8,
+            # A little longer than the server-side limit, so the server's cancellation arrives first.
+            timeout=settings.query_timeout_seconds + 5,
         )
         conn.run(f"SET search_path TO {settings.db_schema}")
         # Match the client socket timeout server-side, so a query the client gave up on is
         # cancelled instead of scanning on (and saturating the disks) after the request is gone.
-        conn.run("SET statement_timeout = '8s'")
+        conn.run(f"SET statement_timeout = '{int(settings.query_timeout_seconds)}s'")
         return conn
 
     return _connect

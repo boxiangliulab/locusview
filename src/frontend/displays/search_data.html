@@ -32,6 +32,10 @@
   </p>
   {% endif %}
 
+  <div id="sd-loading" class="lv-loading" role="status" aria-live="polite" hidden>
+    <span class="lv-spinner" aria-hidden="true"></span>Searching all datasets. This can take a little while.
+  </div>
+  <div id="sd-results">
   {% if mode == "region" %}
     <p class="muted sd-message">Search data looks up a single gene or variant. For a region, use the
       <a href="/browser?locus_mode=region&amp;region={{ q | urlencode }}">Data browser</a>.</p>
@@ -43,8 +47,8 @@
       <span class="muted">
         {{ rows | length }} of {{ n_searched }} {{ "datasets" if mode == "variant" else "QTL contexts" }}
         with {{ "an association at this variant" if mode == "variant" else "a phenotype for this gene" }}
-        at p &lt; {{ p }}
-        {% if mode == "gene" %}&middot; GWAS has no gene concept, so gene searches cover QTL only{% endif %}
+        at p &lt; {{ p }}.
+        {% if mode == "gene" %}GWAS has no gene concept, so gene searches cover QTL only.{% endif %}
       </span>
     </div>
     {% if mode == "variant" %}
@@ -199,6 +203,27 @@
     <p class="muted sd-message">No associations at p &lt; {{ p }}. Try a looser threshold, e.g. 0.05.</p>
     {% endif %}
   {% endif %}
+
+  </div>
+  <script>
+    // The search runs on the server before the page changes: show it is busy meanwhile.
+    (() => {
+      const loading = document.getElementById("sd-loading");
+      const results = document.getElementById("sd-results");
+      const button = document.querySelector(".sd-submit");
+      const busy = (on) => {
+        loading.hidden = !on;
+        results.hidden = on;
+        button.disabled = on;
+        button.textContent = on ? "Searching…" : "Search";
+      };
+      document.querySelector(".sd-form").addEventListener("submit", () => busy(true));
+      document.querySelectorAll(".sd-chip").forEach((a) => a.addEventListener("click", (ev) => {
+        if (!ev.ctrlKey && !ev.metaKey && !ev.shiftKey && ev.button === 0) busy(true);
+      }));
+      window.addEventListener("pageshow", () => busy(false)); // back button restores the page
+    })();
+  </script>
 
   <p class="muted sd-api-link">
     Need this data in a script? See <a href="/tutorial#request-from-api">Request data from the API</a>

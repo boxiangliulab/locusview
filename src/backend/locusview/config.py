@@ -91,6 +91,9 @@ class PostgresSettings(BaseSettings):
     user: str = "locuscompare"
     password: str = ""
     db_schema: str = "public"
+    # The longest one query may run (LOCUSCOMPARE2_PG_QUERY_TIMEOUT_SECONDS). Large shards whose
+    # phenotype rows are scattered on disk need tens of seconds on a cold cache.
+    query_timeout_seconds: int = 60
 
 
 @lru_cache

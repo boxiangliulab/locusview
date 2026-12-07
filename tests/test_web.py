@@ -6,6 +6,9 @@ test_locus.py.
 
 from __future__ import annotations
 
+from pathlib import Path
+
+import pytest
 from fastapi.testclient import TestClient
 
 from locusview import __version__
@@ -107,3 +110,18 @@ def test_pages_reference_stamped_asset_urls() -> None:
     html = client.get("/browser").text
     assert "/static/js/browser.js?v=" in html
     assert "/static/css/base.css?v=" in html
+
+
+_SRC = Path(__file__).parent.parent / "src"
+
+
+@pytest.mark.parametrize("dot", ["\u00b7", "\u2022", "&middot;", "&bull;", "\\u00b7", "\\u2022"])
+def test_interface_text_uses_no_dot_separators(dot: str) -> None:
+    """House style: full sentences or parentheses, never dots between pieces of text."""
+    files = [
+        *_SRC.glob("frontend/displays/**/*.html"),
+        *_SRC.glob("frontend/static/js/*.js"),
+        *_SRC.glob("backend/locusview/**/*.py"),
+    ]
+    assert files
+    assert [f.name for f in files if dot in f.read_text(encoding="utf-8")] == []
