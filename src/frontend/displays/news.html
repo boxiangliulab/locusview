@@ -1,0 +1,139 @@
+{% extends "layout.html" %}
+{% block title %}News — LocusHub{% endblock %}
+{% block head %}
+<style>
+  .news-section {
+    width: var(--page-content-width); margin: 0 auto; padding: 48px 0;
+  }
+  .news-section h1 {
+    font-size: var(--page-title-size); font-weight: 700; letter-spacing: -0.6px;
+    margin-bottom: 10px;
+  }
+  .news-section > p.lede {
+    font-size: 14px; color: var(--muted); margin-bottom: 40px;
+  }
+
+  .timeline { position: relative; padding-left: 26px; margin-bottom: 48px; }
+  .timeline::before {
+    content: ""; position: absolute; left: 6px; top: 8px; bottom: 16px;
+    width: 1px; background: linear-gradient(180deg, #a8d2db, transparent);
+  }
+  .news-entry { margin-bottom: 30px; position: relative; }
+  .news-entry::before {
+    content: ""; position: absolute; left: -26px; top: 6px; width: 10px;
+    height: 10px; border-radius: 50%; background: var(--accent);
+    border: 2px solid var(--bg); box-shadow: 0 0 0 3px rgba(1, 90, 132, 0.2);
+  }
+  .news-entry.upcoming { opacity: 0.7; }
+  .news-entry.upcoming::before {
+    background: transparent; border: 2px solid #cbd5e1; box-shadow: none;
+  }
+  .news-date {
+    font-size: 11px; color: var(--faint); font-family: var(--mono);
+    margin-bottom: 8px;
+  }
+  .news-card {
+    background: var(--surface); border: 1px solid var(--line);
+    border-radius: 10px; padding: 18px 20px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  }
+  .news-entry.upcoming .news-card {
+    background: var(--bg); border-style: dashed;
+  }
+  .news-title {
+    font-size: 14.5px; font-weight: 600; color: var(--ink); margin-bottom: 6px;
+  }
+  .news-entry.upcoming .news-title { color: var(--faint); }
+  .news-body {
+    font-size: 13.5px; color: var(--muted); line-height: 1.7;
+    margin-bottom: 12px;
+  }
+  .news-tags { display: flex; gap: 7px; flex-wrap: wrap; }
+
+  .contribute h2 {
+    font-size: 21px; font-weight: 600; letter-spacing: -0.4px;
+    margin-bottom: 8px;
+  }
+  .contribute > p.lede {
+    font-size: 14px; color: var(--muted); margin-bottom: 24px;
+  }
+  .step {
+    display: flex; gap: 14px; align-items: flex-start; margin-bottom: 14px;
+  }
+  .step-num {
+    width: 28px; height: 28px; flex-shrink: 0; background: var(--accent-soft);
+    border: 1px solid #a8d2db; border-radius: 7px; display: flex;
+    align-items: center; justify-content: center; color: var(--accent);
+    font-weight: 700; font-size: 13px;
+  }
+  .step-title {
+    font-size: 14px; font-weight: 600; color: #334155; margin-bottom: 3px;
+  }
+  .step-body { font-size: 13px; color: var(--muted); line-height: 1.65; }
+</style>
+{% endblock %}
+{% block content %}
+<div class="news-section">
+  <h1>News and updates</h1>
+  <p class="lede">Recent changes to LocusHub.</p>
+
+  <div class="timeline">
+    {% for e in entries %}
+    <div class="news-entry {{ 'upcoming' if e.upcoming else '' }}">
+      <div class="news-date">{{ e.date }}</div>
+      <div class="news-card">
+        <div class="news-title">{{ e.title }}</div>
+        <div class="news-body">{{ e.body }}</div>
+        {% if e.tags %}
+        <div class="news-tags">
+          {% for t in e.tags %}<span
+            class="badge badge-blue">{{ t }}</span>{% endfor %}
+        </div>
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <div class="contribute">
+    <h2>Contributing data</h2>
+    <p class="lede">
+      Submit GWAS or QTL summary statistics on the
+      <a href="/contribute">Contribute</a> page. No account is needed.
+    </p>
+    <div class="step">
+      <div class="step-num">1</div>
+      <div>
+        <div class="step-title">Choose the data type and your file</div>
+        <div class="step-body">
+          GWAS or a QTL type, then a tab, comma or space separated file,
+          gzipped or not, on GRCh38. Name the column that holds each value:
+          chromosome, position, the two alleles, effect size, standard error,
+          p-value, rsID and variant ID, and for QTLs the phenotype.
+        </div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div>
+        <div class="step-title">Describe the study</div>
+        <div class="step-body">
+          The trait or the tissue and cell type, the population, the sample
+          size, links, and your name, email and affiliation. You get a
+          submission ID to refer to it.
+        </div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">3</div>
+      <div>
+        <div class="step-title">Review and integration</div>
+        <div class="step-body">
+          We review each submission and write to you; once it is added to the
+          LocusCompare2 database it can be searched and plotted here.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

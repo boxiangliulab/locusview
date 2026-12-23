@@ -1,0 +1,1257 @@
+/* Shared design tokens + app shell (header/nav/footer). Palette matches Liu
+   Fei's mockup (docs/design/mockups/LocusView_Standalone_v1.html): blue accent
+   on a slate/white surface. */
+
+:root {
+  --ink: #1e293b;
+  --muted: #64748b;
+  --faint: #94a3b8;
+  --line: #e2e8f0;
+  --bg: #f8fafc;
+  --surface: #ffffff;
+  --accent: #015a84;
+  --accent-soft: #e0f1f4;
+  --link: #015a84;
+  --lead: #f97316;
+  --mono: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --sans: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  /* Use 70% on wide screens; grow toward the viewport edge as the window
+     narrows. */
+  --page-content-width: max(70%, min(900px, calc(100% - 32px)));
+  --page-title-size: clamp(30px, 2.8vw, 38px);
+}
+
+* { box-sizing: border-box; }
+
+body { margin: 0; color: var(--ink); }
+
+a { color: var(--link); text-decoration: none; }
+
+.muted { color: var(--muted); }
+.mono { font-family: var(--mono); }
+code { padding: 1px 6px; font-family: var(--mono); font-size: 0.85em; }
+
+/* ── Header / nav (shared by every page) ───────────────────────────────── */
+
+.site-header { display: flex; align-items: center; }
+
+/* Reserve the brand's original space so the navigation links stay in place. */
+.site-header::before {
+  content: "LocusHub";
+  padding-left: 32px;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  visibility: hidden;
+  flex-shrink: 0;
+}
+
+.site-header .brand {
+  left: max(16px, min(15%, calc((100% - 900px) / 2))); display: flex;
+  align-items: center; flex-shrink: 0;
+}
+.site-header .brand span.accent, .site-header .brand svg { color: #e3efff; }
+
+.site-nav { display: flex; align-items: center; }
+.site-nav a { text-decoration: none; }
+
+.site-header .version { right: 28px; font-family: var(--mono); flex-shrink: 0; }
+
+@media (max-width: 860px) {
+  .site-header {
+    height: auto; min-height: 56px; flex-wrap: wrap;
+    justify-content: flex-start; gap: 6px 12px; padding: 10px 16px;
+  }
+  .site-header::before { display: none; }
+  .site-header .brand { position: static; }
+  .site-nav { order: 2; width: 100%; justify-content: center; flex-wrap: wrap; }
+  .site-header .version { top: 18px; right: 16px; }
+}
+
+.site-footer { margin: 0 auto; }
+
+/* ── Shared component primitives (regional plot, data tables) ─────────── */
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 1rem 1.2rem;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+
+.controls {
+  display: flex; gap: 1rem; flex-wrap: wrap; align-items: end;
+  margin-bottom: 0.6rem;
+}
+.controls label {
+  display: block; font-size: 0.78rem; color: var(--muted); margin-bottom: 2px;
+}
+select {
+  font: inherit;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+}
+
+/* LocusZoom canvases use a consistent height:width ratio of 3:8. They remain
+   responsive below 800px, but no longer stretch into very wide, shallow plots
+   on large screens. */
+#lv-plot {
+  width: min(100%, 800px); height: auto; aspect-ratio: 8 / 3;
+  margin-inline: auto; transition: opacity 0.15s;
+}
+.legend {
+  display: flex; gap: 0.8rem; flex-wrap: wrap; font-size: 0.78rem;
+  color: var(--muted); margin-top: 0.4rem;
+}
+.swatch {
+  display: inline-block; width: 0.7rem; height: 0.7rem; border-radius: 2px;
+  vertical-align: middle; margin-right: 3px;
+}
+.swatch-diamond { transform: rotate(45deg) scale(0.85); border-radius: 1px; }
+
+table.data-table {
+  border-collapse: collapse; width: 100%; margin-top: 0.5rem;
+  font-size: 0.92rem;
+}
+table.data-table th, table.data-table td {
+  text-align: left; padding: 0.35rem 0.6rem;
+  border-bottom: 1px solid var(--line);
+}
+table.data-table th { border-bottom: 2px solid #cbd5e1; }
+table.data-table td.num {
+  text-align: right; font-variant-numeric: tabular-nums;
+}
+.variant-stats-pvalue {
+  text-align: center; font-variant-numeric: tabular-nums;
+}
+.table-wrap { overflow-x: auto; }
+.badge {
+  display: inline-block; padding: 3px 9px; font-size: 11px;
+  font-family: var(--mono);
+}
+
+.badge-orange { background: #ffedd5; color: #9a3412; }
+
+/* ── Search data tab (search_data.html) ──────────────────────────────────── */
+/* Search data shares the responsive content column with Home, Tutorial, and
+   News. */
+.search-data {
+  width: var(--page-content-width); margin: 0 auto; padding: 36px 0;
+}
+.search-data .sd-form { max-width: 900px; }
+.search-data h1 {
+  font-size: var(--page-title-size); font-weight: 700; margin: 0 0 10px;
+}
+.search-data .lede { font-size: 13.5px; margin: 0 0 22px; }
+.sd-form { display: flex; gap: 8px; }
+.sd-input {
+  flex: 1; min-width: 0; padding: 10px 14px; font-size: 15px;
+  border: 1px solid var(--line); border-radius: 8px; font-family: var(--sans);
+  background: var(--surface); color: var(--ink);
+}
+.sd-input:focus {
+  outline: 2px solid var(--accent-soft); border-color: var(--accent);
+}
+.sd-submit {
+  background: var(--accent); color: #fff; border: none; border-radius: 8px;
+  font-size: 14.5px; font-weight: 600; cursor: pointer;
+  font-family: var(--sans);
+}
+.sd-submit:hover { filter: brightness(1.12); }
+.sd-examples {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+  margin-top: 10px; font-size: 13px;
+}
+.sd-chip {
+  padding: 3px 10px; border: 1px solid var(--line); background: var(--surface);
+  text-decoration: none; font-family: var(--mono); font-size: 12.5px;
+}
+
+.sd-scope { font-size: 13px; margin: 12px 0 0; }
+.sd-message { font-size: 14px; margin: 24px 0 0; }
+.sd-results-head {
+  display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 14px;
+  margin: 30px 0 12px;
+}
+.sd-results-head h2 { font-size: 18px; font-weight: 600; margin: 0; }
+.sd-results-head .muted { font-size: 13px; }
+.sd-filter {
+  width: min(100%, 360px); box-sizing: border-box; padding: 7px 10px;
+  font-size: 13.5px; border: 1px solid var(--line); border-radius: 6px;
+  margin: 0 0 10px; font-family: var(--sans); display: block;
+}
+/* Results card "floats" above the page: a soft drop shadow, and a fill a shade
+   darker than the page background (--bg #f8fafc) rather than the usual white
+   card surface. */
+.sd-card { padding: 0; overflow: hidden; width: 100%; }
+/* table-layout: fixed makes the <colgroup> widths (search_data.html) exact;
+   long phenotype IDs wrap. */
+.sd-table { width: 100%; table-layout: fixed; }
+.sd-table td { overflow-wrap: anywhere; vertical-align: top; }
+.sd-table th, .sd-table td { padding: 8px 12px; }
+/* Values that must never break mid-token (rsID, p-value, beta); the variant
+   wraps only at its space, before the alleles. */
+.sd-table td.sd-nowrap { white-space: nowrap; overflow-wrap: normal; }
+.sd-table td.sd-variant { overflow-wrap: normal; }
+.sd-table td.sd-pheno { overflow-wrap: normal; word-break: normal; }
+.sd-phenotype-link {
+  color: var(--link); text-decoration: underline; text-underline-offset: 2px;
+}
+.sd-phenotype-link:hover { color: var(--link); text-decoration-thickness: 2px; }
+
+.sd-table tbody.sd-group { border-top: 2px solid var(--line); }
+.sd-context { font-weight: 600; }
+/* Header controls (search_data.html script): p-value / beta sort buttons and a
+   drag handle on each header's right edge for resizing columns. */
+.sd-table th { position: relative; }
+.sd-sort {
+  all: unset; cursor: pointer; display: inline-flex; align-items: center;
+  gap: 4px; font-weight: inherit;
+}
+.sd-sort:hover { color: var(--accent); }
+.sd-sort:focus-visible {
+  outline: 2px solid var(--accent-soft); border-radius: 3px;
+}
+.sd-arrow::after { content: "\2195"; opacity: 0.35; font-size: 0.85em; }
+th[aria-sort="ascending"] .sd-arrow::after { content: "\2191"; opacity: 1; }
+th[aria-sort="descending"] .sd-arrow::after { content: "\2193"; opacity: 1; }
+.sd-resize {
+  position: absolute; top: 0; right: -4px; width: 8px; height: 100%; z-index: 1;
+  cursor: col-resize; touch-action: none;
+}
+.sd-resize:hover, .sd-resizing .sd-resize:active {
+  background: var(--accent-soft);
+}
+.sd-resizing { cursor: col-resize; user-select: none; }
+
+.sd-divide { border-left: 1px solid var(--line); }
+.sd-table th.sd-num, .sd-table td.sd-num {
+  text-align: center; font-variant-numeric: tabular-nums;
+}
+.sd-threshold {
+  display: flex; align-items: center; gap: 6px; padding: 0 10px;
+  border: 1px solid var(--line); background: var(--surface); font-size: 13.5px;
+  color: var(--muted); white-space: nowrap;
+}
+.sd-threshold input {
+  width: 72px; border: none; outline: none; padding: 9px 0; font-size: 14.5px;
+  font-family: var(--mono); background: transparent; color: var(--ink);
+}
+.sd-threshold:focus-within { border-color: var(--accent); }
+@media (max-width: 640px) {
+  .sd-form { flex-wrap: wrap; }
+  .sd-input { flex-basis: 100%; }
+}
+.sd-api-link { font-size: 13px; margin: 40px 0 0; }
+
+/* ── Data Browser sidebar ──────────────────────────────────────────────── */
+
+.db-layout { flex: 1; display: flex; overflow: hidden; }
+.db-sidebar {
+  width: 35%; min-width: 360px; flex-shrink: 0;
+  border-right: 1px solid var(--line); overflow-y: auto; overflow-x: hidden;
+  padding: 18px 16px; display: flex; flex-direction: column; gap: 18px;
+}
+.db-group { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.db-label { font-size: 13px; color: var(--muted); font-weight: 500; }
+.db-toggle { display: flex; border: 1px solid var(--line); gap: 2px; }
+.db-toggle-btn {
+  flex: 1; border: none; background: none; padding: 6px 10px;
+  border-radius: 5px; font-size: 14px; font-weight: 500; color: var(--muted);
+  cursor: pointer; font-family: var(--sans);
+}
+
+.db-checkbox-empty { font-size: 13px; padding: 4px; margin: 0; }
+
+/* Cascading QTL/GWAS picker (static/js/browser-picker.js) */
+.picker-rows { display: flex; flex-direction: column; gap: 6px; }
+.picker-row {
+  display: flex; align-items: flex-start; gap: 4px; padding: 6px;
+  border: 1px solid var(--line);
+}
+.picker-select {
+  flex: 1 1 0; min-width: 0; box-sizing: border-box;
+  border: 1px solid var(--line); border-radius: 6px; padding: 6px 7px;
+  font-size: 13.5px; font-family: var(--sans); background: var(--surface);
+  color: var(--ink);
+}
+.picker-select:disabled { color: var(--faint); background: var(--bg); }
+.picker-select[multiple] {
+  min-height: 120px; align-self: stretch; flex: 1.3 1 0;
+}
+.picker-select[multiple] option { padding: 3px 4px; }
+/* QTL Context column: a type-to-filter search box stacked above the
+   multi-select. */
+.picker-context {
+  flex: 1.3 1 0; min-width: 0; display: flex; flex-direction: column; gap: 4px;
+}
+.picker-context .picker-select[multiple] { flex: none; width: 100%; }
+.picker-search {
+  width: 100%; box-sizing: border-box; border: 1px solid var(--line);
+  border-radius: 6px; padding: 6px 7px; font-size: 13.5px;
+  font-family: var(--sans); background: var(--surface); color: var(--ink);
+}
+.picker-search:disabled { background: var(--bg); }
+.picker-row-remove {
+  flex-shrink: 0; border: none; background: none; color: var(--faint);
+  cursor: pointer; font-size: 18px; line-height: 1; padding: 2px 4px;
+  border-radius: 4px;
+}
+.picker-row-remove:hover { background: var(--line); color: var(--ink); }
+/* QTL row: headings (Dataset / Source project ID / QTL type / Context) on the
+   first grid line, their dropdowns directly below; the remove button sits at
+   the end of the dropdown line. */
+.picker-row[data-kind="qtl"] {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 2.6fr) auto;
+  column-gap: 4px; row-gap: 3px; align-items: start;
+}
+.picker-col-label {
+  font-size: 12px; font-weight: 500; color: var(--muted); line-height: 1.25;
+  align-self: end; overflow-wrap: anywhere;
+}
+.picker-row[data-kind="qtl"] .picker-col-label:nth-child(4) {
+  grid-column: 4 / span 2;
+}
+.picker-row[data-kind="qtl"] .picker-select { width: 100%; }
+.picker-row[data-kind="qtl"] .picker-row-remove { grid-row: 2; grid-column: 5; }
+.db-add-row-btn {
+  align-self: flex-start; border: 1px dashed var(--line); background: none;
+  font-size: 13.5px; font-weight: 500; padding: 6px 12px; border-radius: 6px;
+  cursor: pointer; font-family: var(--sans);
+}
+.db-add-row-btn:hover { background: var(--accent-soft); }
+.db-locus-input input[type="text"] {
+  width: 100%; padding: 8px 10px; font-size: 14px;
+  border: 1px solid var(--line); border-radius: 6px; font-family: var(--sans);
+  box-sizing: border-box;
+}
+.db-hint { font-size: 12.5px; color: var(--faint); margin-top: 5px; }
+
+.db-run-btn {
+  background: var(--accent); color: #fff; border: none; border-radius: 7px;
+  padding: 10px 12px; font-size: 15px; font-weight: 600; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; gap: 7px;
+  font-family: var(--sans);
+}
+.db-run-btn:hover { filter: brightness(1.12); }
+.db-main { flex: 1; overflow: auto; padding: 22px 26px; min-width: 0; }
+.db-empty {
+  display: flex; flex-direction: column; align-items: center;
+  justify-content: center; height: 60vh; text-align: center; gap: 10px;
+  color: var(--muted);
+}
+.db-plot-header {
+  display: flex; align-items: flex-start; justify-content: space-between;
+  gap: 16px; margin-bottom: 14px; flex-wrap: wrap;
+}
+.db-plot-header h2 { font-size: 16px; font-weight: 600; margin: 0; }
+.db-plot-header .sub {
+  font-size: 12px; color: var(--faint); margin-top: 4px;
+  font-family: var(--mono);
+}
+.db-plot-header h2 a { color: var(--link); text-decoration: none; }
+.db-plot-header h2 a:hover { color: var(--link); text-decoration: underline; }
+.db-external-links {
+  display: flex; gap: 6px; flex-wrap: wrap; margin-top: 7px;
+}
+.db-zoom { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.db-zoom[hidden] { display: none; }
+.db-zoom-label { font-size: 12px; color: var(--muted); margin: 0 2px 0 8px; }
+.db-zoom-label:first-child { margin-left: 0; }
+.db-zoom button {
+  padding: 3px 8px; border: 1px solid var(--line); border-radius: 5px;
+  background: var(--surface); color: var(--ink); font: 12px var(--sans);
+  cursor: pointer;
+}
+.db-zoom button:hover:not(:disabled) {
+  border-color: var(--accent); color: var(--accent);
+}
+.db-zoom button:disabled { opacity: 0.4; cursor: default; }
+.db-zoom button[data-zoom="reset"] { margin-left: 8px; }
+.db-external-links a {
+  padding: 2px 7px; border: 1px solid var(--line); border-radius: 5px;
+  background: var(--surface); color: var(--link); font-size: 10.5px;
+  text-decoration: none;
+}
+.db-external-links a:hover {
+  border-color: var(--link); color: var(--link); text-decoration: none;
+}
+
+/* After Run Query the QTL results-by-phenotype table replaces the sidebar (same
+   width/slot), with a back button to the picker; the locuszoom plots keep the
+   main column. */
+.db-results-panel { gap: 12px; }
+.db-back-btn {
+  align-self: flex-start; display: inline-flex; align-items: center; gap: 6px;
+  border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+  font-size: 13.5px; font-weight: 500; padding: 6px 12px; border-radius: 6px;
+  cursor: pointer; font-family: var(--sans);
+}
+.db-back-btn:hover { border-color: var(--accent); color: var(--accent); }
+.db-show-results-btn { align-self: stretch; border-style: solid; }
+/* The table fits the 35%-wide sidebar: the short Dataset / Source ID / QTL type
+   / Population columns shrink to their content (width:1%), wrapping only
+   between words, which leaves the rest of the width to the long Context and
+   Phenotype ID values (Phenotype ID asks for more). Those two wrap anywhere but
+   keep a floor — a whole Ensembl id for Phenotype ID — via their inner <div>'s
+   min-width (table cells ignore min-width themselves); below that the table
+   scrolls. */
+.db-results-panel table.data-table { font-size: 12.5px; margin-top: 0; }
+.db-results-panel table.data-table th, .db-results-panel table.data-table td {
+  padding: 6px 7px;
+}
+.db-results-panel table.data-table .qtl-tight { width: 1%; }
+.db-results-panel table.data-table .qtl-wide {
+  width: 40%; overflow-wrap: anywhere;
+}
+.db-results-panel table.data-table .qtl-pheno { width: 60%; }
+.db-results-panel table.data-table td.qtl-wide > div { min-width: 8em; }
+.db-results-panel table.data-table td.qtl-pheno > div { min-width: 18.5ch; }
+
+.track-panel {
+  background: var(--surface); border: 1px solid var(--line);
+  border-radius: 10px;
+  /* 980px = the 830px plot plus the legend column (multi-track-plot.js
+     PANEL_WIDTH). */
+  width: min(100%, 980px); box-sizing: border-box; padding: 12px 14px;
+  margin: 0 auto 12px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+}
+.track-panel-header {
+  display: flex; align-items: center; gap: 8px; margin-bottom: 6px;
+  flex-wrap: wrap;
+}
+.track-panel-kind {
+  font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 4px;
+  font-family: var(--mono); color: #fff;
+}
+
+.track-panel-kind-gwas { background: #7c3aed; }
+.track-panel-label { font-size: 13px; font-weight: 600; color: var(--ink); }
+
+.track-panel-status { font-size: 11px; margin: 4px 0 8px; line-height: 1.45; }
+.track-status-line { font-size: 11px; margin: 6px 0; line-height: 1.45; }
+.track-panel-plot { width: 100%; height: auto; aspect-ratio: 8 / 3; }
+.track-panel-focus { min-height: 16px; font-size: 11.5px; line-height: 16px; }
+.track-panel-plot .legendtoggle { cursor: pointer; }
+/* Keeps the right-hand legend of a panel wider than the plot column in view
+   (multi-track-plot.js pinLegends). The no-fine-mapping message is the plot's
+   first annotation. */
+.track-panel-plot .infolayer > .legend,
+.track-panel-plot.has-finemapping-message
+  .infolayer > .annotation[data-index="0"] {
+  translate: var(--legend-shift, 0);
+}
+
+/* ── Per-plot "download as SVG" button (static/js/plot-download.js) ────── */
+/* PlotDownload.attach() wraps each Plotly graph div in .plot-dl-wrap and pins
+   the button to the panel's bottom-right corner — over the x-axis gutter, which
+   is empty there (the axis title is centred), so it never covers data. */
+
+.plot-dl-wrap { position: relative; }
+.plot-dl-btn {
+  position: absolute; right: 6px; bottom: 4px; z-index: 2;
+  border: 1px solid var(--line); border-radius: 6px;
+  background: rgba(255, 255, 255, 0.9); color: var(--muted);
+  font-family: var(--sans); font-size: 11px; font-weight: 500; padding: 3px 8px;
+  cursor: pointer; line-height: 1.4;
+}
+.plot-dl-btn:hover {
+  color: var(--accent); border-color: var(--accent); background: var(--surface);
+}
+.plot-dl-btn:disabled { opacity: 0.55; cursor: default; }
+[hidden] { display: none !important; }
+
+/* ══ Theme layer — matches DataQuery
+   (dataqueryweb/src/frontend/static/css/base.css) ══════════ White sticky
+   header with a dark top rule and underline-tab navigation, Helvetica Neue
+   type, near-black accent with DeepMind-blue links, light page titles, white
+   background and soft-shadowed medium-radius cards. Overrides the tokens above;
+   delete this block to drop it. */
+
+:root {
+  --ink: #121317; --muted: #45474d; --faint: #80868b; --line: #e0e0e0;
+  --line-strong: #d0d0d0; --bg: #ffffff; --surface: #ffffff;
+  --surface-2: #f8f9fc; --surface-3: #eff2f7; --surface-4: #e6eaf0;
+  --accent: #121317; --accent-strong: #2f3034; --accent-soft: #eff2f7;
+  --link: #1a73e8; --radius: 14px; --radius-sm: 9px;
+  --sans: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --mono: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --page-title-size: clamp(30px, 3vw, 42px);
+  --shadow-card: 0 1px 2px rgba(18, 19, 23, 0.04),
+    0 4px 14px -6px rgba(18, 19, 23, 0.10);
+  --header-h: 60px; --btn: #081b48; --btn-hover: #1a438f; --btn-active: #040f2a;
+  --btn-disabled: #9aa5bd;
+}
+
+body {
+  background: var(--bg); font-family: var(--sans); font-size: 15px;
+  font-optical-sizing: auto; -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale; letter-spacing: 0.01188em;
+  line-height: 1.45;
+}
+::selection { background: #d3e3fd; }
+a:hover { text-decoration: underline; text-underline-offset: 3px; }
+code { background: var(--surface-3); color: var(--ink); border-radius: 4px; }
+button, a, input, select, textarea {
+  transition: background-color .15s, border-color .15s, box-shadow .15s;
+}
+button:focus-visible, a:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
+h1, h2, h3, .site-header .brand, .site-footer-brand { text-wrap: pretty; }
+
+/* Header: a deep blue from the buttons' palette (Ant Design's darker step of
+   #2a5fb4) with white text; nav items are tabs underlined in white when
+   active. */
+.site-header {
+  position: sticky; top: 0; z-index: 50; height: var(--header-h);
+  min-height: var(--header-h); padding: 0 max(20px, 3vw);
+  justify-content: space-between; gap: 24px; flex-wrap: nowrap;
+  background: #081b48; border-top: none; border-bottom: 1px solid #081b48;
+  box-shadow: none;
+}
+.site-header::before { display: none; }
+.site-header .brand {
+  position: static; color: #fff; text-shadow: none; text-decoration: none;
+  font-size: 18px; font-weight: 500; letter-spacing: -0.006em; gap: 9px;
+}
+.site-header .brand:hover { text-decoration: none; }
+.site-header .brand svg {
+  color: #fff; background: none; border-radius: 6px; padding: 3px; width: 26px;
+  height: 26px;
+}
+.site-header .brand span.accent { color: #fff; }
+.site-nav { align-self: stretch; gap: 4px; flex-wrap: nowrap; }
+.site-nav a {
+  display: flex; align-items: center; height: 100%; padding: 0 12px;
+  border-radius: 0; color: #fff; font-size: 14px; font-weight: 500;
+  background: none; border-bottom: 2px solid transparent; margin-bottom: -1px;
+}
+.site-nav a:hover {
+  color: #fff; background: none; border-bottom-color: rgba(255, 255, 255, 0.45);
+  text-decoration: none;
+}
+.site-nav a.active {
+  color: #fff; background: none; border-bottom-color: #fff; font-weight: 600;
+}
+.site-nav a:focus-visible { outline-color: #fff; }
+/* The brand and version sit at the same place on every page: the edges of the
+   middle 60% of the window (the home page's content band). */
+@media (min-width: 961px) {
+  .site-header { padding-left: 20%; padding-right: 20%; }
+}
+.site-header .version {
+  position: static; font-size: 11px; color: #fff; padding: 2px 8px;
+  background: none; border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 4px;
+}
+@media (max-width: 960px) {
+  .site-header {
+    position: relative; height: auto; padding: 10px 16px 0; flex-wrap: wrap;
+    gap: 6px 12px;
+  }
+  .site-header .version { margin-left: auto; }
+  .site-nav {
+    order: 3; width: 100%; height: 42px; overflow-x: auto;
+    justify-content: flex-start;
+  }
+  .site-nav a { white-space: nowrap; font-size: 13px; padding: 0 10px; }
+}
+
+.site-footer {
+  max-width: none; margin-top: 56px; padding: 0; background: var(--surface);
+  border-top: 1px solid var(--line); color: var(--muted); font-size: 12.5px;
+}
+.site-footer-inner {
+  width: var(--page-content-width); margin: 0 auto; padding: 22px 0 36px;
+  display: flex; flex-wrap: wrap; justify-content: space-between;
+  align-items: baseline; gap: 6px 24px;
+}
+.site-footer-brand { font-weight: 700; font-size: 15px; color: var(--ink); }
+.site-footer-brand span { color: var(--accent); }
+.page { min-height: calc(100vh - var(--header-h)); }
+.db-layout { height: calc(100vh - var(--header-h)); }
+
+/* Page titles: light weight, with a short fade-and-slide entrance. */
+body .search-data, body .tutorial-page, body .news-section {
+  padding-top: clamp(32px, 5vw, 56px);
+}
+body .search-data h1, body .tutorial-page h1, body .news-section h1,
+body .gene-page h1, body .explore-page h1, body .contribute-page h1 {
+  font-size: var(--page-title-size); font-weight: 400;
+  letter-spacing: -0.0106em; line-height: 1.06; margin: 0 0 12px;
+  color: var(--ink);
+}
+body .search-data .lede, body .tutorial-intro, body .news-section > p.lede,
+body .explore-page .lede, body .contribute-page > .lede {
+  font-size: 15px; line-height: 1.65; color: var(--muted); max-width: 800px;
+  margin: 0 0 28px;
+}
+body .search-data h2, body .sd-results-head h2, body .section h2,
+body .tutorial-section h2, body .contribute h2, body .ct-section h2,
+body .gene-page h2,
+body .db-plot-header h2 {
+  font-weight: 450; letter-spacing: -0.0065em; line-height: 1.12;
+}
+@keyframes lv-text-in {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.search-data > h1, .tutorial-page > h1, .news-section > h1, .explore-page > h1,
+.contribute-page > h1, .hero h1 {
+  animation: lv-text-in 0.6s cubic-bezier(0.2, 0, 0, 1) both;
+}
+.search-data > .lede, .tutorial-intro, .news-section > .lede,
+.explore-page > .lede, .contribute-page > .lede, .hero p.lede {
+  animation: lv-text-in 0.6s cubic-bezier(0.2, 0, 0, 1) 0.08s both;
+}
+
+/* Search panel and controls. */
+.search-data .sd-form {
+  padding: 18px; background: var(--surface); border: 1px solid var(--line);
+  border-radius: var(--radius); box-shadow: var(--shadow-card);
+}
+.sd-input, .sd-filter, .db-locus-input input[type="text"], .picker-select,
+.picker-search, select {
+  border-color: var(--line-strong); border-radius: var(--radius-sm);
+}
+.sd-input:hover { border-color: var(--faint); }
+.sd-input:focus, .sd-filter:focus, .picker-search:focus,
+.db-locus-input input[type="text"]:focus {
+  outline: none; border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(18, 19, 23, 0.10);
+}
+.sd-submit, .db-run-btn {
+  background: var(--accent); color: #fff; border-radius: var(--radius-sm);
+  font-weight: 600;
+}
+.sd-submit { padding: 0 24px; }
+.sd-submit:hover, .db-run-btn:hover {
+  background: var(--accent-strong); filter: none;
+}
+.sd-threshold { border-radius: var(--radius-sm); }
+.sd-chip { border-radius: 6px; color: var(--ink); }
+.sd-chip:hover {
+  border-color: var(--ink); background: var(--surface-2); text-decoration: none;
+}
+.db-toggle {
+  background: var(--surface-2); border-radius: var(--radius-sm); padding: 3px;
+}
+.db-toggle-btn.active { font-weight: 600; }
+
+.db-add-row-btn { color: var(--ink); }
+.db-add-row-btn:hover, .db-back-btn:hover {
+  background: var(--surface-2); border-color: var(--ink); color: var(--ink);
+}
+.picker-row { background: var(--surface-2); border-radius: var(--radius-sm); }
+.db-sidebar { background: var(--surface); }
+
+/* Cards and tables. */
+body .card, body .track-panel, body .news-card, body .tutorial-step,
+body .citation, body .body-map-panel {
+  border-radius: var(--radius); border-color: var(--line);
+  box-shadow: var(--shadow-card);
+}
+.sd-card { background: var(--surface); box-shadow: var(--shadow-card); }
+body table.data-table th, body table.dataset-table th, body .tutorial-table th {
+  background: var(--surface-2); color: var(--muted); font-weight: 600;
+  font-size: 12px; text-transform: none; letter-spacing: 0;
+  border-bottom: 1px solid var(--line-strong);
+}
+table.data-table td { border-color: var(--line); }
+table.data-table tbody tr:hover td, .tutorial-table tbody tr:hover {
+  background: var(--surface-2);
+}
+body .dataset-table-wrap, body .tutorial-table-wrap {
+  border-radius: var(--radius); box-shadow: var(--shadow-card);
+}
+.badge { border-radius: 6px; font-weight: 500; line-height: 1.55; }
+.badge-blue { background: var(--surface-3); color: var(--ink); }
+.track-panel-kind-qtl { background: var(--accent); }
+body .citation-index, body .step-num {
+  background: var(--surface-3); color: var(--ink); border-color: var(--line);
+}
+
+/* Body map keeps a visible colour on the white page: available tissues in link
+   blue. */
+body .body-region.available { fill: var(--link); }
+body .body-map-legend .dot.available { background: var(--link); }
+body .body-map-label.hover, body .body-map-label.active {
+  background: var(--surface-3); color: var(--ink);
+}
+
+/* News timeline in the new greys. */
+body .timeline::before {
+  background: linear-gradient(180deg, var(--line-strong), transparent);
+}
+body .news-entry::before { box-shadow: 0 0 0 3px rgba(18, 19, 23, 0.12); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition: none !important; animation: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Gene annotation controls sit in the chart's section heading, outside the data
+   area. */
+.gene-track-toggle {
+  position: absolute; right: 8px; z-index: 2; height: 24px;
+  display: inline-flex; align-items: center; gap: 5px; padding: 0 9px;
+  border: 1px solid #dbe3ef; border-radius: 6px; background: #fff;
+  color: #475569; font: 500 10px var(--sans); line-height: 1;
+  cursor: pointer; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+}
+.gene-track-toggle::after {
+  content: ''; width: 4px; height: 4px; margin-top: -2px;
+  border-right: 1px solid currentColor; border-bottom: 1px solid currentColor;
+  transform: rotate(45deg);
+}
+.gene-track-toggle[aria-expanded="true"]::after {
+  transform: rotate(225deg); margin-top: 2px;
+}
+.gene-track-toggle:hover {
+  background: #eff6ff; border-color: #bfdbfe; color: #1d4ed8;
+}
+
+.gene-track-tooltip {
+  position: absolute; z-index: 5; pointer-events: none;
+  max-width: min(300px, calc(100% - 12px)); padding: 10px 12px;
+  border: 1px solid #dbe3ef; border-radius: 8px; background: #fff;
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.12);
+  color: #475569; font: 11px / 1.65 var(--sans); overflow-wrap: anywhere;
+}
+.gene-track-tooltip b { color: #1d4ed8; font-size: 12px; }
+
+/* Loading state: shown until the server answers and the plots are drawn. */
+.lv-loading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 24px 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+.lv-loading[hidden] { display: none; }
+.lv-spinner {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  border: 2px solid var(--line);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: lv-spin 0.8s linear infinite;
+}
+@keyframes lv-spin { to { transform: rotate(360deg); } }
+/* A plot being redrawn: dimmed, with a spinner over it. */
+.lv-plot-busy { position: relative; }
+.lv-plot-busy > * { opacity: 0.4; }
+.lv-plot-busy::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 28px;
+  height: 28px;
+  margin: -14px 0 0 -14px;
+  border: 3px solid var(--line);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: lv-spin 0.8s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lv-spinner, .lv-plot-busy::after { animation-duration: 2.4s; }
+}
+
+/* Explore multiple displays: the gallery (explore.html) and one display
+   (explore_display.html). */
+.explore-page {
+  width: var(--page-content-width); margin: 0 auto; padding: 56px 0 64px;
+}
+.explore-page .lede { margin: 0 0 28px; }
+.ex-gallery {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 20px;
+}
+.ex-tile {
+  display: flex; flex-direction: column; border-radius: 12px; color: var(--ink);
+  text-decoration: none; overflow: hidden;
+  transition: box-shadow 0.15s, border-color 0.15s;
+}
+.ex-tile:hover { border-color: var(--accent); text-decoration: none; }
+.ex-thumb { padding: 14px; display: flex; justify-content: center; }
+.ex-thumb-svg { width: 100%; max-width: 230px; height: auto; }
+.ex-tile-text { padding: 14px 16px 18px; }
+.ex-tile-text h2 { font-size: 16px; margin: 0 0 6px; }
+.ex-tile-text p {
+  font-size: 13px; color: var(--muted); margin: 0; line-height: 1.5;
+}
+.ex-back { font-size: 13px; display: inline-block; margin-bottom: 14px; }
+.ex-controls {
+  display: grid; grid-template-columns: 1fr 1fr; margin-bottom: 18px;
+}
+.ex-field, .ex-locus {
+  display: flex; flex-direction: column; gap: 4px; grid-column: 1 / -1;
+  font-size: 13px;
+}
+.ex-locus input {
+  max-width: 420px; padding: 7px 9px; border: 1px solid var(--line);
+  border-radius: 6px; font: inherit;
+}
+/* min-width 0: a fieldset otherwise grows to its widest content (long sample
+   names in its tables) */
+.ex-side { margin: 0; min-width: 0; }
+.ex-side legend { font-size: 13px; font-weight: 600; padding: 0 4px; }
+.ex-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.ex-row[hidden], .ex-row select[hidden] { display: none; }
+.ex-row select { flex: 1 1 140px; min-width: 0; }
+.ex-inline { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.ex-small {
+  width: 90px; padding: 6px 8px; border: 1px solid var(--line);
+  border-radius: 6px; font: inherit;
+}
+.ex-options {
+  grid-column: 1 / -1; display: flex; align-items: center; gap: 18px;
+  flex-wrap: wrap;
+}
+.ex-summary { font-size: 13px; color: var(--muted); margin: 0 0 8px; }
+.ex-legend {
+  display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px;
+  margin-bottom: 6px;
+}
+.ex-legend-pop {
+  position: absolute; z-index: 50; width: 320px; background: #fff;
+  border: 1px solid var(--line); border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.16); padding: 10px 12px;
+  font-size: 12px;
+}
+.ex-legend-pop-head {
+  display: flex; justify-content: space-between; align-items: center;
+  margin-bottom: 8px; gap: 8px;
+}
+.ex-legend-pop-head button {
+  border: 0; background: none; font-size: 16px; color: var(--muted);
+  cursor: pointer; line-height: 1;
+}
+.ex-legend-pop-body {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 5px 12px;
+}
+.ex-legend-pop .swatch {
+  display: inline-block; width: 10px; height: 10px; border-radius: 2px;
+  margin-right: 6px; vertical-align: -1px;
+}
+.ex-legend .swatch {
+  display: inline-block; width: 10px; height: 10px; border-radius: 2px;
+  margin-right: 5px; vertical-align: -1px;
+}
+
+.ex-note { font-size: 12px; margin-top: 8px; }
+@media (max-width: 760px) { .ex-controls { grid-template-columns: 1fr; } }
+.ex-chips {
+  display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; font-size: 12px;
+}
+.ex-chip {
+  display: inline-flex; align-items: center; gap: 4px; padding: 3px 4px 3px 9px;
+  border-radius: 999px;
+}
+.ex-chip button {
+  border: 0; background: none; cursor: pointer; color: var(--muted);
+  font-size: 14px; line-height: 1; padding: 0 3px;
+}
+.ex-chip button:hover { color: var(--ink); }
+.ex-contexts { grid-column: 1 / -1; }
+.ex-contexts.ex-pair { grid-column: auto; }  /* two fieldsets side by side
+                                                (regulatory: QTL and GWAS) */
+.ex-panel { margin-bottom: 18px; overflow-x: auto; }
+.ex-panel h3 { font-size: 14px; margin: 6px 0 4px 8px; font-weight: 600; }
+.ex-filter { margin: 6px 0 12px; font-size: 13px; }
+.ex-filter summary { cursor: pointer; color: var(--link); }
+.ex-filter-group { margin: 10px 0; }
+.ex-filter-head {
+  display: flex; align-items: center; gap: 8px; margin-bottom: 6px;
+}
+.ex-filter-list {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 2px 12px; max-height: 260px; overflow-y: auto;
+}
+.ex-filter-list label {
+  display: flex; gap: 6px; align-items: center; font-size: 12px;
+}
+.ex-chips-note { flex-basis: 100%; font-size: 12px; margin-top: 2px; }
+
+.ex-rsids {
+  width: 240px; padding: 6px 8px; border: 1px solid var(--line);
+  border-radius: 6px; font: inherit;
+}
+.ex-links { font-size: 13px; margin: 6px 4px 0 0; text-align: right; }
+.ex-links[hidden] { display: none; }
+
+.ex-table-wrap { max-height: 360px; overflow: auto; margin-top: 8px; }
+.ex-table-wrap table {
+  border-collapse: collapse; font-size: 12px; width: 100%;
+}
+.ex-table-wrap th, .ex-table-wrap td {
+  padding: 4px 8px; border-bottom: 1px solid #f1f5f9; text-align: left;
+  white-space: nowrap;
+}
+.ex-table-wrap th { position: sticky; top: 0; font-weight: 600; }
+.ex-table-wrap td.n { text-align: center; color: var(--muted); }
+.ex-table-wrap tr[data-id] { cursor: pointer; }
+.ex-table-wrap tr[data-id]:hover td { background: #f1f5f9; }
+.ex-zoom {
+  display: flex; flex-wrap: wrap; align-items: center; font-size: 12px;
+}
+.ex-zoom .ex-hidden { margin-left: 12px; }
+
+/* Annotation source: the data-type and biosample tables side by side, each a
+   fixed-height box that scrolls (its header stays), ticks choosing what is
+   drawn. */
+
+.ex-annot-panel {
+  display: flex; flex-direction: column; gap: 6px; min-width: 0;
+}
+.ex-annot-head {
+  display: flex; align-items: baseline; justify-content: space-between;
+  gap: 10px; font-size: 13px; flex-wrap: wrap;
+}
+.ex-annot-head .muted { font-size: 12px; }
+.ex-annot-table { height: 460px; max-height: none; margin-top: 0; }
+.ex-annot-filter { padding: 5px 8px; font-size: 13px; }
+.ex-annot-foot { margin-top: 2px; }
+.ex-annot-table tr.on td { background: #eef6f1; }
+.ex-annot-table input[type="checkbox"] { margin: 0; cursor: pointer; }
+
+/* Annotation source tabs: by data source, by biosample. */
+.ex-tabs { display: flex; align-items: flex-end; margin: 6px 0 10px; }
+.ex-tab {
+  padding: 7px 14px; border: 1px solid transparent; border-bottom: none;
+  border-radius: 6px 6px 0 0; background: none; font: 500 13px var(--sans);
+  color: var(--muted); cursor: pointer; margin-bottom: -1px;
+}
+.ex-tab:hover { color: var(--ink); }
+.ex-tab.on {
+  background: var(--surface); border-color: var(--line); font-weight: 600;
+}
+.ex-tabs-count { margin-left: auto; font-size: 12px; padding-bottom: 6px; }
+/* Fixed columns: opening, ticking or filtering never moves them; long names
+   wrap. */
+.ex-big table.ex-big-fixed {
+  table-layout: fixed; width: 100%; min-width: 900px;
+}
+.ex-big col.c-cat { width: 170px; } .ex-big col.c-plus { width: 34px; }
+.ex-big col.c-tick { width: 30px; } .ex-big col.c-acc { width: 120px; }
+.ex-big col.c-exp { width: 120px; } .ex-big col.c-cell { width: 170px; }
+/* Every row one height, whatever its level, source or content: one line (long
+   names end in …, the full name on hover), controls sized to fit it, and no
+   borders that add height. */
+.ex-big table.ex-big-fixed tbody tr { height: 30px; }
+.ex-big table.ex-big-fixed td {
+  height: 30px; padding: 0 8px; line-height: 18px; vertical-align: middle;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  box-sizing: border-box; border-bottom: 0; box-shadow: inset 0 -1px 0 #eef1f5;
+}
+.ex-big table.ex-big-fixed input.ex-num {
+  height: 22px; padding: 0 4px; box-sizing: border-box; font-size: 12px;
+  vertical-align: middle;
+}
+.ex-big table.ex-big-fixed input[type="checkbox"] {
+  width: 14px; height: 14px; vertical-align: middle;
+}
+.ex-big table.ex-big-fixed .ex-plus { vertical-align: middle; }
+/* Category: one merged cell per run of rows, left-aligned and centred; runs
+   alternate grey and white. */
+.ex-big td.ex-big-cat {
+  color: var(--ink); font-size: 12px; font-weight: 600; white-space: nowrap;
+  text-align: left; vertical-align: middle;
+}
+.ex-big tr.ex-band-a td { background: #f1f4f8; }
+.ex-big tr.ex-band-b td { background: #ffffff; }
+.ex-big tr.ex-big-grp { cursor: pointer; }
+/* A category spans several rows, so its name may wrap (a one-row category's
+   name is short). */
+.ex-big table.ex-big-fixed td.ex-big-cat {
+  white-space: normal; text-overflow: clip; height: auto; line-height: 16px;
+}
+
+.ex-big tr.ex-big-grp:hover td:not(.ex-big-cat) { background: #e2e8f0; }
+.ex-big tr.ex-d1 td.ex-big-name { padding-left: 22px; }
+.ex-big tr.ex-d2 td.ex-big-name { padding-left: 40px; }
+.ex-big tr.ex-d3 td.ex-big-name { padding-left: 58px; }
+.ex-big tr.ex-big-set { cursor: pointer; }
+.ex-big tr.ex-big-set.on td:not(.ex-big-cat) { background: #e3f1e8; }
+.ex-big .ex-plus {
+  padding: 0; border-radius: 4px; font: 600 13px/1 var(--sans); cursor: pointer;
+}
+.ex-big .ex-plus:hover { border-color: var(--ink); }
+.ex-big input[type="checkbox"] { margin: 0; cursor: pointer; }
+.ex-big .ex-big-opt {
+  margin-left: 14px; font-weight: 400; font-size: 11.5px; color: var(--muted);
+}
+.ex-big .ex-big-opt input.ex-num { width: 52px; margin-left: 4px; }
+.ex-big .ex-big-note {
+  font-weight: 400; font-size: 11px; margin-left: 10px; white-space: normal;
+}
+.ex-guide-to { gap: 6px; }
+.ex-guide-to input { width: 260px; padding: 4px 8px; font-size: 13px; }
+.ex-table-wrap input.ex-num {
+  width: 64px; padding: 2px 4px; border: 1px solid var(--line);
+  border-radius: 4px; font: inherit;
+}
+.ex-table-wrap td.db { font-weight: 600; color: var(--ink); }
+#ex-tracks { margin-top: 12px; }
+#ex-tracks details summary { cursor: pointer; font-size: 13px; }
+
+/* Explore fine-mapping: one card per credible set under the LocusZoom panel. */
+.ex-sets { margin-top: 14px; }
+.ex-sets-head {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  margin-bottom: 8px; font-size: 14px;
+}
+.ex-sets-head .rec-btn { margin-left: auto; }
+.ex-cs { margin-top: 10px; }
+.ex-cs h3 {
+  font-size: 14px; margin: 0 0 8px; display: flex; align-items: center;
+  gap: 8px; flex-wrap: wrap; font-weight: 600;
+}
+.ex-cs h3 .muted { font-weight: 400; font-size: 12.5px; }
+.ex-cs-swatch {
+  display: inline-block; width: 22px; height: 0; border-top: 3px dashed;
+  border-color: inherit;
+}
+.ex-cs-table { max-height: 300px; margin-top: 0; }
+/* every column left-aligned, numbers too, so each starts at its edge */
+.ex-cs-table td.n, .ex-cs-table th.n { text-align: left; }
+/* The same columns in every set's table, so the sets line up. */
+.ex-cs-table table { table-layout: fixed; width: 100%; }
+/* the table spans the width: # narrow, every other column an equal share */
+.ex-cs-table col.c-n { width: 40px; }
+.ex-cs-table th, .ex-cs-table td { padding: 5px 8px; }
+/* gene and region cells wrap: a name, its detail under it */
+.ex-cs-table td.ex-wrap { white-space: normal; overflow-wrap: anywhere; }
+/* the region of a member's most severe consequence, its detail under it */
+.ex-region { font-weight: 500; }
+.ex-region-detail { font-size: 11.5px; color: var(--muted); line-height: 1.3; }
+/* a member's tags: pLoF (red), low-confidence pLoF and regulatory (grey),
+   ClinVar P/LP (amber) */
+.ex-tag {
+  display: inline-block; padding: 0 5px; border-radius: 4px; font-size: 11px;
+  font-weight: 600; line-height: 16px; white-space: nowrap;
+}
+.ex-tag-lof { background: #fde8e8; color: #b42318; }
+.ex-tag-lc, .ex-tag-reg { background: #eef1f5; color: #475569; }
+.ex-tag-clin { background: #fef3c7; color: #92400e; }
+.ex-cs-table td {
+  overflow: hidden; text-overflow: ellipsis; vertical-align: top;
+}
+
+/* LocusCompare: coloc beside the plots. */
+.ex-coloc-wrap {
+  display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 14px;
+  align-items: start;
+}
+.ex-coloc { border-radius: 10px; padding: 12px 14px; font-size: 13px; }
+.ex-coloc h3 { font-size: 14px; margin: 0 0 6px; }
+.ex-coloc-range { margin: 0 0 4px; font-size: 12.5px; }
+.ex-coloc-range span {
+  color: var(--ink); font-family: var(--mono); font-size: 12px;
+}
+.ex-coloc-help { font-size: 11.5px; margin: 0 0 8px; }
+.ex-coloc-priors { margin-bottom: 10px; font-size: 12px; }
+.ex-coloc-priors label {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  margin-top: 4px;
+}
+.ex-coloc-priors input { width: 90px; padding: 3px 6px; font-size: 12px; }
+.ex-coloc .sd-submit { width: 100%; }
+.ex-coloc-line { margin: 10px 0 4px; font-size: 13.5px; color: var(--ink); }
+.ex-coloc-meta {
+  font-size: 11.5px; color: var(--muted); line-height: 1.5; margin: 0;
+}
+.ex-coloc-stale { color: #b45309; font-size: 12px; margin-top: 6px; }
+@media (max-width: 960px) { .ex-coloc-wrap { grid-template-columns: 1fr; } }
+.ex-picker-error { color: #b91c1c; font-size: 12px; margin: 6px 0 0; }
+
+/* Buttons: the navigation bar's deep blue (#081b48), a lighter blue on hover,
+   darker pressed. Tabs, table sort arrows and the small x close buttons are not
+   buttons to the eye and keep their look. */
+
+.sd-submit, .db-run-btn, .rec-btn, .db-add-row-btn, .db-back-btn, .plot-dl-btn,
+.gene-track-toggle {
+  background: var(--btn); color: #fff; border: 1px solid var(--btn);
+  border-radius: 6px; font-family: var(--sans); font-weight: 500;
+  cursor: pointer; filter: none; box-shadow: none;
+}
+.rec-btn { padding: 4px 12px; font-size: 13px; line-height: 20px; }
+.db-add-row-btn { border-style: solid; }
+.sd-submit:hover, .db-run-btn:hover, .rec-btn:hover, .db-add-row-btn:hover,
+.db-back-btn:hover, .plot-dl-btn:hover, .gene-track-toggle:hover {
+  background: var(--btn-hover); border-color: var(--btn-hover); color: #fff;
+  filter: none;
+}
+.sd-submit:active, .db-run-btn:active, .rec-btn:active, .db-add-row-btn:active,
+.db-back-btn:active, .plot-dl-btn:active, .gene-track-toggle:active {
+  background: var(--btn-active); border-color: var(--btn-active);
+}
+.sd-submit:disabled, .db-run-btn:disabled, .rec-btn:disabled,
+.db-add-row-btn:disabled, .plot-dl-btn:disabled {
+  background: var(--btn-disabled); border-color: var(--btn-disabled);
+  color: #fff; cursor: default; opacity: 1;
+}
+/* Explore's Visualize and Calculate coloc: as tall as the inputs beside them,
+   the labels' size. */
+.ex-options .sd-submit, .ex-coloc .sd-submit {
+  height: 32px; padding: 0 16px; font-size: 13px; line-height: 30px;
+}
+/* Gene / region / variant: the chosen one in blue. */
+.db-toggle-btn.active { background: var(--btn); color: #fff; box-shadow: none; }
+
+/* Explore without boxes: the controls sit on one pale panel, sections are
+   titled and set apart by space (no fieldset frames), tables and figures have
+   no frame, tabs are underlined, the tree opens with arrows, and long help is
+   behind a "?" that shows it on hover or focus. */
+.ex-controls {
+  background: #f5f7fa; border-radius: 12px; padding: 18px 20px 16px;
+  gap: 18px 28px;
+}
+.ex-side { border: 0; padding: 0; background: none; border-radius: 0; }
+.ex-side > legend {
+  padding: 0; margin-bottom: 2px; font-size: 12.5px; font-weight: 600;
+  color: #334155;
+}
+.ex-plot { border: 0; padding: 0; background: none; border-radius: 0; }
+/* the regulatory figure is dragged sideways along the chromosome */
+.ex-plot.ex-pan .nsewdrag { cursor: grab !important; touch-action: pan-y; }
+.ex-plot.ex-panning, .ex-plot.ex-panning .nsewdrag {
+  cursor: grabbing !important;
+}
+/* a figure narrower than the frame sits in its middle */
+.ex-plot.ex-center .svg-container { margin: 0 auto; }
+.ex-table-wrap { border: 0; border-radius: 8px; background: #fff; }
+.ex-table-wrap th { background: #fff; box-shadow: inset 0 -1px 0 #e5e9f0; }
+.ex-chip { border: 0; background: #e6ebf2; }
+.ex-coloc { border: 0; background: #f5f7fa; }
+.ex-cs {
+  border: 0; border-radius: 0; padding: 12px 0 4px; background: none;
+  border-top: 1px solid #eef1f5;
+}
+.ex-tile { border: 0; background: #f5f7fa; }
+.ex-tile:hover { box-shadow: 0 6px 18px -8px rgba(8, 27, 72, 0.35); }
+.ex-thumb { border-bottom: 0; background: none; }
+/* tabs: text, the chosen one underlined */
+.ex-tabs { gap: 22px; border-bottom: 1px solid #e5e9f0; }
+.ex-tab, .ex-tab.on {
+  border: 0; border-radius: 0; background: none; padding: 6px 0;
+  margin-bottom: -1px; border-bottom: 2px solid transparent;
+}
+.ex-tab.on { border-bottom-color: var(--btn); color: var(--ink); }
+/* the source tree: arrows, no boxes; categories set apart by their band, not by
+   lines */
+.ex-big .ex-plus {
+  border: 0; background: none; width: 18px; height: 18px; color: #64748b;
+  font-size: 11px;
+}
+.ex-big .ex-plus:hover { color: var(--ink); }
+.ex-big td.ex-big-cat { border-right: 0; }
+.ex-big tr.ex-big-grp.ex-d0 td:not(.ex-big-cat) { box-shadow: none; }
+/* filter and its help on one line */
+.ex-annot-tools { display: flex; align-items: center; gap: 8px; }
+.ex-annot-tools .ex-annot-filter { flex: 1; }
+.ex-help {
+  position: relative; display: inline-flex; align-items: center;
+  justify-content: center; flex: 0 0 auto; width: 20px; height: 20px;
+  border-radius: 50%; background: #e6ebf2; color: #475569; font-size: 12px;
+  font-weight: 600; cursor: help;
+}
+.ex-help:hover::after, .ex-help:focus::after {
+  content: attr(data-tip); position: absolute; right: 0; top: 26px; z-index: 40;
+  width: 340px; padding: 9px 11px; border-radius: 8px; background: #0f172a;
+  color: #fff; font-size: 12px; font-weight: 400; line-height: 1.5;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.2); white-space: normal;
+}
+/* the figure's toolbar: a light segmented zoom, a shorter guide line box */
+.ex-zoom { gap: 10px 14px; margin: 6px 0 10px; }
+.ex-seg {
+  display: inline-flex; border: 1px solid #d5dbe3; border-radius: 6px;
+  overflow: hidden; background: #fff;
+}
+.ex-seg button {
+  border: 0; border-left: 1px solid #e5e9f0; background: none;
+  padding: 4px 10px; font: 500 12px var(--sans); color: #334155;
+  cursor: pointer;
+}
+.ex-seg button:first-child { border-left: 0; }
+.ex-seg button:hover { background: #eef2f7; color: var(--ink); }
+.ex-guide-to .dq-input { width: 230px; padding: 4px 8px; font-size: 12px; }
+.ex-guide-to .rec-btn { padding: 3px 12px; }
+/* the figure's x: quiet until pointed at */
+.ex-plot g.annotation:hover .annotation-text { fill: #0f172a !important; }
+/* Explore's fine-mapping panel (the Data Browser's track panel): no frame here
+   either. */
+.ex-plot .track-panel {
+  border: 0; box-shadow: none; border-radius: 0; padding: 0; background: none;
+}
+
+/* Search data: a variant's annotation card
+   (partials/_variant_annotation.html) */
+.sd-annot { padding: 14px 18px; margin: 4px 0 14px; }
+.sd-annot h3 { font-size: 14px; margin: 0 0 8px; }
+.sd-annot h3 .muted { font-weight: 400; font-size: 12px; margin-left: 6px; }
+.sd-annot-allele + .sd-annot-allele {
+  border-top: 1px solid var(--line); margin-top: 10px; padding-top: 10px;
+}
+.sd-annot-name { font-weight: 600; font-size: 13px; margin-bottom: 4px; }
+.sd-annot-grid {
+  display: grid; grid-template-columns: 120px 1fr auto; gap: 4px 14px;
+  margin: 0; font-size: 13px;
+}
+/* each row's source, in grey at the right */
+.sd-annot-grid dd.sd-annot-src {
+  color: var(--faint); font-size: 11.5px; text-align: right;
+}
+.sd-annot-grid dt { color: var(--muted); }
+.sd-annot-grid dd { margin: 0; }
+.sd-annot-groups { border-collapse: collapse; font-size: 12px; }
+.sd-annot-groups th, .sd-annot-groups td {
+  padding: 1px 8px 1px 0; text-align: left; font-weight: 400;
+}
+.sd-annot-groups th { color: var(--muted); }
+/* Regulatory landscape: the focus variant's annotation under the figure */
+.ex-focus-note { font-size: 13px; margin: 8px 0; line-height: 1.6; }
+/* Fine-mapping: annotation columns by source, Ensembl grey and gnomAD
+   yellow (the header a block, the column a light tint), and their legend */
+.ex-cs-table th.src-ensembl, .ex-src-swatch.src-ensembl { background: #e4e8ee; }
+.ex-cs-table th.src-gnomad, .ex-src-swatch.src-gnomad { background: #fbe6a6; }
+.ex-cs-table col.src-ensembl { background: #f6f7f9; }
+.ex-cs-table col.src-gnomad { background: #fffaeb; }
+.ex-cs-sources {
+  display: flex; flex-direction: column; gap: 3px; font-size: 12px;
+  color: var(--muted); margin: 2px 0 8px;
+}
+.ex-src-key { display: flex; align-items: baseline; gap: 6px; }
+.ex-src-key b { color: var(--ink); font-weight: 600; }
+.ex-src-swatch {
+  display: inline-block; width: 12px; height: 12px; border-radius: 3px;
+  flex: 0 0 auto; transform: translateY(2px);
+}
+/* Fine-mapping: a circled ? beside a gnomAD frequency that did not pass
+   gnomAD's filters, and the box that explains it */
+.ex-q {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 14px; height: 14px; margin-left: 3px; border: 1px solid #d97706;
+  border-radius: 50%; color: #b45309; font-size: 10px; font-weight: 700;
+  line-height: 1; cursor: help; vertical-align: 1px;
+}
+.ex-q-box {
+  position: fixed; z-index: 60; max-width: 320px; padding: 8px 10px;
+  border-radius: 8px; background: #0f172a; color: #fff; font-size: 12px;
+  line-height: 1.5; box-shadow: 0 8px 24px rgba(15, 23, 42, 0.2);
+  pointer-events: none;
+}
+/* Fine-mapping: whatever has an explanation shows the help cursor */
+#ex-sets [data-tip] { cursor: help; }
