@@ -2,37 +2,64 @@
 {% block title %}Tutorial — LocusHub{% endblock %}
 {% block head %}
 <style>
-  .tutorial-page { width: var(--page-content-width); margin: 0 auto; padding: 48px 0 24px; }
-  .tutorial-page h1 { font-size: var(--page-title-size); letter-spacing: -0.7px; margin: 0 0 12px; }
-  .tutorial-intro { max-width: 780px; color: var(--muted); line-height: 1.7; margin-bottom: 32px; }
-  .tutorial-steps {
-    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 40px;
+  .tutorial-page {
+    width: var(--page-content-width); margin: 0 auto; padding: 48px 0 24px;
   }
-  .tutorial-step { border: 1px solid var(--line); border-radius: 10px; padding: 16px; background: var(--surface); }
-  .tutorial-step strong { display: block; color: var(--ink); margin-bottom: 5px; }
-  .tutorial-step span { color: var(--muted); font-size: 15px; line-height: 1.6; }
+  .tutorial-page h1 {
+    font-size: var(--page-title-size); letter-spacing: -0.7px; margin: 0 0 12px;
+  }
+  .tutorial-intro {
+    max-width: 780px; color: var(--muted); line-height: 1.7;
+    margin-bottom: 32px;
+  }
+  .tutorial-steps {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px;
+    margin-bottom: 40px;
+  }
+  .tutorial-step {
+    border: 1px solid var(--line); border-radius: 10px; padding: 16px;
+    background: var(--surface);
+  }
+  .tutorial-step strong {
+    display: block; color: var(--ink); margin-bottom: 5px;
+  }
+  .tutorial-step span {
+    color: var(--muted); font-size: 15px; line-height: 1.6;
+  }
   .tutorial-section { margin-top: 38px; }
   .tutorial-section h2 { font-size: 20px; margin: 0 0 6px; }
-  .tutorial-section > p { color: var(--muted); font-size: 15px; margin: 0 0 16px; }
-  .tutorial-table-wrap { overflow: auto; border: 1px solid var(--line); border-radius: 10px; }
+  .tutorial-section > p {
+    color: var(--muted); font-size: 15px; margin: 0 0 16px;
+  }
+  .tutorial-table-wrap {
+    overflow: auto; border: 1px solid var(--line); border-radius: 10px;
+  }
   .tutorial-table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
   .tutorial-table th {
     position: sticky; top: 0; z-index: 1; padding: 11px 14px; text-align: left;
-    background: var(--bg); color: var(--accent); border-bottom: 1px solid var(--line);
-    font-size: 12px; letter-spacing: 0.5px; white-space: nowrap;
+    background: var(--bg); color: var(--accent);
+    border-bottom: 1px solid var(--line); font-size: 12px;
+    letter-spacing: 0.5px; white-space: nowrap;
   }
-  .tutorial-table td { padding: 10px 14px; border-bottom: 1px solid #f1f5f9; white-space: nowrap; }
+  .tutorial-table td {
+    padding: 10px 14px; border-bottom: 1px solid #f1f5f9; white-space: nowrap;
+  }
   .tutorial-table tbody tr:last-child td { border-bottom: 0; }
   .tutorial-table tbody tr:hover { background: #f8fafc; }
   .tutorial-api h3 { font-size: 16px; margin: 22px 0 8px; }
-  .tutorial-api p, .tutorial-api li { color: var(--muted); font-size: 15px; line-height: 1.7; }
+  .tutorial-api p, .tutorial-api li {
+    color: var(--muted); font-size: 15px; line-height: 1.7;
+  }
   .tutorial-api ul { padding-left: 20px; margin: 0; }
-  .tutorial-api code { font-family: var(--mono); font-size: 0.92em; color: var(--ink); }
+  .tutorial-api code {
+    font-family: var(--mono); font-size: 0.92em; color: var(--ink);
+  }
   .tutorial-api a code { color: var(--link); }
   .tutorial-api .tutorial-table td { white-space: normal; vertical-align: top; }
   .tutorial-code {
-    background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px;
-    font-size: 14px; line-height: 1.6; overflow-x: auto; margin: 0;
+    background: var(--surface); border: 1px solid var(--line);
+    border-radius: 10px; padding: 14px 16px; font-size: 14px; line-height: 1.6;
+    overflow-x: auto; margin: 0;
   }
   @media (max-width: 760px) { .tutorial-steps { grid-template-columns: 1fr; } }
 </style>
@@ -41,78 +68,490 @@
 <main class="tutorial-page">
   <h1>Tutorial</h1>
   <p class="tutorial-intro">
-    Start with <a href="/search-data">Search data</a> to find a gene or variant across QTL contexts
+    Start with <a href="/search-data">Search data</a> to find a gene or variant
+    across QTL contexts
     and GWAS traits. Select a QTL phenotype to open its LocusZoom plot in
-    <a href="/browser">Data browser</a>. You can also open Data browser directly to search a region
-    or compare multiple datasets. For scripts, see <a href="#request-from-api">Request data from the API</a>.
+    <a href="/browser">Data browser</a>. You can also open Data browser directly
+    to search a region
+    or compare multiple datasets. <a href="/explore">Explore</a> draws seven
+    kinds of figure from the
+    same data; <a href="#explore">Use the Explore plots</a> explains each one.
+    For scripts, see
+    <a href="#request-from-api">Request data from the API</a>,
+    <a href="#regulatory-api">Request regulatory data from the API</a> and
+    <a href="#annotation-api">Request variant annotations from the API</a>.
   </p>
 
   <div class="tutorial-steps">
-    <div class="tutorial-step"><strong>1. Search data</strong><span>Enter a gene symbol, Ensembl ID, rsID, or chromosome position. Adjust the p-value threshold if needed.</span></div>
-    <div class="tutorial-step"><strong>2. Choose a phenotype</strong><span>Click a QTL phenotype in the results table. Data browser opens with its dataset, context, and locus selected.</span></div>
-    <div class="tutorial-step"><strong>3. Explore the plot</strong><span>The selected phenotype's LocusZoom plot loads automatically. Its badge shows the QTL type; the title shows source project ID, context, and phenotype. Fine-mapped phenotypes also show their <a href="#fine-mapping">credible sets</a>.</span></div>
+    <div class="tutorial-step"><strong>1. Search data</strong><span>Enter a gene
+    symbol, Ensembl ID, rsID, or chromosome position. Adjust the p-value
+    threshold if needed. A variant comes with its annotation: gene, region,
+    gnomAD frequencies by ancestry, scores, pLoF and ClinVar.</span></div>
+    <div class="tutorial-step"><strong>2. Choose a phenotype</strong><span>Click
+    a QTL phenotype in the results table. Data browser opens with its dataset,
+    context, and locus selected.</span></div>
+    <div class="tutorial-step"><strong>3. Explore the plot</strong><span>The
+    selected phenotype's LocusZoom plot loads automatically. Its badge shows the
+    QTL type; the title shows source project ID, context, and phenotype.
+    Fine-mapped phenotypes also show their <a href="#fine-mapping">credible
+    sets</a>.</span></div>
   </div>
 
   <section class="tutorial-section tutorial-api" id="browse-directly">
     <h2>Browse a region or compare datasets</h2>
     <p>
-      In <a href="/browser">Data browser</a>, select QTL contexts, GWAS traits, or both. Choose
-      Gene, region, or variant, enter a locus, and click <strong>Run query</strong>. GWAS plots appear
-      immediately; check rows in the QTL results table to draw individual phenotype plots. A
-      variant search in Search data includes GWAS results, but GWAS rows have no phenotype link.
+      In <a href="/browser">Data browser</a>, select QTL contexts, GWAS traits,
+      or both. Choose
+      Gene, region, or variant, enter a locus, and click <strong>Run
+      query</strong>. GWAS plots appear
+      immediately; check rows in the QTL results table to draw individual
+      phenotype plots. A
+      variant search in Search data includes GWAS results, but GWAS rows have no
+      phenotype link.
     </p>
   </section>
 
   <section class="tutorial-section tutorial-api" id="fine-mapping">
     <h2>Read the fine-mapping results</h2>
     <p>
-      SuSiE fine-mapping narrows a QTL signal down to credible sets. A 95% credible set is a group of
-      variants that together have at least a 95% probability of containing a causal variant, and one
-      phenotype can have several, one per independent signal. The posterior inclusion probability
-      (PIP) runs from 0 to 1 and measures how likely each variant is to be causal.
+      SuSiE fine-mapping narrows a QTL signal down to credible sets. A 95%
+      credible set is a group of
+      variants that together have at least a 95% probability of containing a
+      causal variant, and one
+      phenotype can have several, one per independent signal. The posterior
+      inclusion probability
+      (PIP) runs from 0 to 1 and measures how likely each variant is to be
+      causal.
     </p>
 
     <h3>Before you click</h3>
     <ul>
-      <li>Every variant is drawn the same way. The color shows LD with the lead variant of the phenotype, which is the orange diamond.</li>
-      <li>Each colored dashed line marks the variant with the highest PIP in one credible set. The legend on the right lists the sets in the same colors. For example, <code>CS2 (40 of 43)</code> means that 40 of the 43 variants in the second credible set are plotted.</li>
-      <li>Only credible sets that pass the source's purity filter are shown, because the source (for example GTEx) does not publish the others. A set fails this filter when its variants are not in strong LD with each other. A clear peak without a dashed line can therefore still be a real signal whose credible set was removed.</li>
-      <li>The sets are numbered in order here, so <code>CS1</code> is the first set shown. The source may number the same set differently, for example when its first set was removed by the purity filter.</li>
-      <li>The variants that are not plotted are mostly insertions and deletions, which have no QTL statistics here. A dashed line can therefore stand where there is no point.</li>
+      <li>Every variant is drawn the same way. The color shows LD with the lead
+      variant of the phenotype, which is the orange diamond.</li>
+      <li>Each colored dashed line marks the variant with the highest PIP in one
+      credible set. The legend on the right lists the sets in the same colors.
+      For example, <code>CS2 (40 of 43)</code> means that 40 of the 43 variants
+      in the second credible set are plotted.</li>
+      <li>Only credible sets that pass the source's purity filter are shown,
+      because the source (for example GTEx) does not publish the others. A set
+      fails this filter when its variants are not in strong LD with each other.
+      A clear peak without a dashed line can therefore still be a real signal
+      whose credible set was removed.</li>
+      <li>The sets are numbered in order here, so <code>CS1</code> is the first
+      set shown. The source may number the same set differently, for example
+      when its first set was removed by the purity filter.</li>
+      <li>The variants that are not plotted are mostly insertions and deletions,
+      which have no QTL statistics here. A dashed line can therefore stand where
+      there is no point.</li>
     </ul>
 
     <h3>Focus one credible set</h3>
     <ul>
-      <li>Click a credible set in the legend. Only its variants stay colored and everything else turns gray. Click it again to return to the default view, or click another set to switch.</li>
-      <li>The purple point is the SNP with the highest PIP in the set, and the other variants are colored by their LD with it. If that SNP is not in the LD panel, the SNP with the next highest PIP is used, and the line above the plot says which one.</li>
-      <li>A larger point has a higher PIP. Sizes follow the PIP legend in steps of 0.2; hover over a point for the exact value.</li>
-      <li>A set with a single plotted variant is shown in red. A set is dark blue when no LD is available for it.</li>
+      <li>Click a credible set in the legend. Only its variants stay colored and
+      everything else turns gray. Click it again to return to the default view,
+      or click another set to switch.</li>
+      <li>The purple point is the SNP with the highest PIP in the set, and the
+      other variants are colored by their LD with it. If that SNP is not in the
+      LD panel, the SNP with the next highest PIP is used, and the line above
+      the plot says which one.</li>
+      <li>A larger point has a higher PIP. Sizes follow the PIP legend in steps
+      of 0.2; hover over a point for the exact value.</li>
+      <li>A set with a single plotted variant is shown in red. A set is dark
+      blue when no LD is available for it.</li>
     </ul>
 
     <h3>When there are no credible sets</h3>
     <ul>
-      <li><strong>No fine-mapping data</strong> means that the dataset has no fine-mapping results in LocusHub. This currently applies to all GWAS plots.</li>
-      <li><strong>No credible set for this phenotype</strong> means that the dataset was fine-mapped but no credible set is available for this phenotype, for example because every set failed the purity filter.</li>
-      <li><strong>Fine-mapping lookup failed</strong> means that the request did not finish. Select the phenotype again to retry.</li>
+      <li><strong>No fine-mapping data</strong> means that the dataset has no
+      fine-mapping results in LocusHub. This currently applies to all GWAS
+      plots.</li>
+      <li><strong>No credible set for this phenotype</strong> means that the
+      dataset was fine-mapped but no credible set is available for this
+      phenotype, for example because every set failed the purity filter.</li>
+      <li><strong>Fine-mapping lookup failed</strong> means that the request did
+      not finish. Select the phenotype again to retry.</li>
+    </ul>
+  </section>
+
+  <section class="tutorial-section tutorial-api" id="explore">
+    <h2>Use the Explore plots</h2>
+    <p>
+      Open <a href="/explore">Explore</a> and pick a plot. Every plot works the
+      same way: choose the
+      datasets, type a locus where the plot asks for one, set its options, and
+      click <strong>Visualize</strong>.
+      Hover over any point, bar or track for its exact values; a LocusZoom
+      point also shows its region (from its Ensembl 105 consequence), gene and
+      gnomAD v4.1 allele frequency. Positions are GRCh38.
+    </p>
+
+    <h3><a href="/explore/locuscompare">LocusCompare plot</a></h3>
+    <ul>
+      <li><strong>Shows</strong> whether two datasets (a GWAS and a QTL context,
+      or two QTL contexts) share a signal. The scatter plots each variant's
+      −log10(P) in dataset A against dataset B, next to each dataset's LocusZoom
+      plot.</li>
+      <li><strong>Use:</strong> choose dataset A and dataset B (QTL: source,
+      type and context; GWAS: trait), then type a gene (window: its start ±1 Mb)
+      or a region such as <code>chr17:7000000-8000000</code>. For a QTL, pick
+      the phenotype when the gene has several. Choose the <strong>LD
+      population</strong>.</li>
+      <li><strong>Colocalisation:</strong> <strong>Calculate coloc</strong>,
+      beside the plots, runs coloc's <code>coloc.abf</code> (approximate Bayes
+      factors, coloc 5.2.3, checked against R on the same input) on the variants
+      both datasets have in the range the LocusZoom panels show: the whole
+      window, or what you zoomed them to. It is computed only when you click.
+      The result reads <code>Result: H4 = …, H3 = …</code>, with the range used
+      and the top variant (the highest SNP.PP.H4, with its region, gene and
+      gnomAD frequency) in small text under it; after a zoom, a note asks you
+      to calculate again. PP.H4 is the posterior probability that one causal
+      variant is shared; PP.H3 that each dataset has its own. Each dataset
+      enters with its β, se² (varbeta), MAF, sample size and trait type (a QTL
+      is quantitative; a GWAS as recorded); variants without β, se or a MAF
+      strictly between 0 and 1 are left out, as coloc requires. The priors p1,
+      p2 (1e-4) and p12 (1e-5) can be changed; coloc lowers a prior to 1 /
+      (variants + 1) when it times the number of variants is at least 1.</li>
+      <li><strong>Read:</strong> only variants present in both datasets are
+      drawn. Color is r² with the lead variant in the 1000 Genomes panel of that
+      population. The lead is the shared variant with an rs id whose −log10(P)
+      summed over both datasets is largest. Points along the diagonal top right
+      mean both datasets peak at the same variants. Spearman's rho of the two
+      −log10(P) profiles is shown; variants with a p-value reported as 0 are
+      left out of it.</li>
+    </ul>
+
+    <h3><a href="/explore/correlation">Correlation plot</a></h3>
+    <ul>
+      <li><strong>Shows</strong> whether the effects agree in direction and
+      size: β in dataset A against β in dataset B, over the variants both
+      hold.</li>
+      <li><strong>Use:</strong> choose two datasets and a gene (window: its
+      start ±100 kb) or a region. <strong>Variants</strong> keeps all shared
+      variants, or only those below a p-value in either dataset.</li>
+      <li><strong>Read:</strong> both βs refer to dataset A's alt allele, so a
+      positive slope means the same direction. The value given is Spearman's rho
+      with its 95% confidence interval (Fisher z with variance 1.06 / (n − 3)).
+      The straight line is a least-squares fit, drawn as a guide only.</li>
+    </ul>
+
+    <h3><a href="/explore/manhattan">Manhattan plot</a> and <a
+      href="/explore/qqplot">QQ plot</a></h3>
+    <ul>
+      <li><strong>Use:</strong> choose one GWAS; no locus is needed. The first
+      drawing reads every variant and is slow, then it is cached.</li>
+      <li><strong>Manhattan:</strong> −log10(P) along the genome. Points are not
+      labeled; hover over one for its variant. Every variant below
+      <strong>Threshold p</strong> (default 5e-8, the red line) is drawn. Weaker
+      ones are sampled by order of magnitude: 10% within one order of the
+      threshold, 5% within two, 1% beyond. The sampling is seeded, so the
+      picture is always the same, and every point is a real variant. Variants
+      whose p-value is reported as 0 cannot be placed on the axis and are left
+      out (and counted).</li>
+      <li><strong>QQ plot:</strong> observed against expected −log10(P) for
+      every variant, binned along the axis (in the significant tail a bin holds
+      one or a few variants). λ, the genomic inflation factor, is the median
+      1-df chi-square of all p-values divided by 0.4549. λ well above 1 with the
+      points lifting off the diagonal early suggests inflation, not only true
+      signal.</li>
+    </ul>
+
+    <h3><a href="/explore/expression">Gene expression</a></h3>
+    <ul>
+      <li><strong>Shows</strong> a gene's median expression (TPM) in every
+      tissue and cell type that records one: GTEx's median TPM matrix, and the
+      <code>median_tpm</code> of eQTL Catalogue phenotype tables.</li>
+      <li><strong>Use:</strong> type a gene symbol or Ensembl id. <strong>Choose
+      contexts</strong> hides contexts; <strong>Log scale</strong> helps when
+      one tissue dominates.</li>
+      <li><strong>Read:</strong> one panel per dataset, contexts in alphabetical
+      order. These are medians only; LocusHub has no per-sample values, so there
+      are no box plots.</li>
+    </ul>
+
+    <h3><a href="/explore/finemapping">Fine-mapping</a></h3>
+    <ul>
+      <li><strong>Shows</strong> a fine-mapped QTL phenotype's LocusZoom plot
+      with its credible sets, as the <a href="/browser">Data browser</a> draws
+      them, and below it every variant of every credible set with its posterior
+      inclusion probability (PIP).</li>
+      <li><strong>Use:</strong> the dataset lists offer only datasets with
+      fine-mapping results. Type a gene (window: its start ±1 Mb) or a region;
+      the phenotype list offers only phenotypes with at least one credible set
+      in that window, the most significant first. Choose the <strong>LD
+      population</strong> for the colors.</li>
+      <li><strong>Read:</strong> each dashed line marks a credible set's
+      highest-PIP variant; click a set in the legend to color only its variants
+      by LD with that variant and size them by PIP. Under the plot, one table
+      per set (CS1, CS2 ... in the legend's order, with the source's own set
+      number): each variant as <code>chr_pos_ref_alt</code> (GRCh38) with its
+      rsID and PIP, highest first, and the set's size, minimum r²
+      between members when the source gives it, and PIP total. A variant marked
+      "not plotted" has no association row (usually an indel). <strong>Download
+      TSV</strong> saves every member of every set.</li>
+      <li><strong>Annotation columns:</strong> <strong>Gene</strong> is the
+      GENCODE 39 gene the variant lies in (protein coding first; its type
+      under it otherwise), or, outside every gene, the nearest protein-coding
+      gene and how far away it is. <strong>Region</strong> says where the
+      variant falls, from its most severe Ensembl 105 consequence: Coding (with
+      the effect, e.g. missense or stop gained), Splice site (the 2 bp at each
+      intron end), Splice region (3 to 8 bp from a site), 5′ or 3′ UTR,
+      Non-coding RNA exon, Intron, Upstream or Downstream (within 5 kb of a
+      gene) or Intergenic, with a short detail under it; hover it for what that
+      means and every consequence term. Tags after it:
+      <strong>regulatory</strong> (a promoter, enhancer, CTCF binding site or
+      open chromatin region) or <strong>TF site</strong> (a transcription
+      factor binding motif) of the Ensembl Regulatory Build;
+      <strong>pLoF</strong>, LOFTEE's predicted loss-of-function call in gnomAD
+      (red: high confidence; "pLoF
+      (LC)": low confidence); <strong>ClinVar P/LP</strong> when ClinVar calls
+      it pathogenic or likely pathogenic. <strong>gnomAD AF</strong> is its
+      allele frequency in gnomAD v4.1 genomes (hover for the genetic ancestry
+      group where it is highest; a circled ? marks a frequency that did not
+      pass gnomAD's quality filters, hover it for which filter and what it
+      means). <strong>CADD</strong> estimates how likely the change is to
+      be harmful: it combines many kinds of evidence (conservation across
+      species, effect on the protein, regulatory and splicing signals) into
+      one score and ranks it against every possible single-letter change in
+      the genome. The value shown is that rank on a log scale: 10 means among
+      the most harmful 10%, 20 the most harmful 1%, 30 the most harmful 0.1%;
+      20 and above is often read as possibly harmful. It is not a measure of a
+      link to the trait, and variants that act by changing gene expression,
+      as many QTL variants do, often score low.
+      <strong>SpliceAI</strong> and <strong>Pangolin</strong> are two deep
+      learning models of whether a variant changes splicing; each gives the
+      largest change it predicts in splice site use. SpliceAI's score runs
+      from 0 (no change) to 1; Pangolin's is signed, from -1 to 1, negative
+      for a splice site lost and positive for one gained. Read by its size,
+      about 0.2 and above is commonly taken as possibly splice-altering and
+      0.5 and above as likely. gnomAD scored SpliceAI only
+      for variants in protein-coding genes, so a variant outside them, in
+      only a lncRNA or another non-coding gene, or outside the transcripts
+      gnomAD used shows "–" (not scored, which is not the same as 0).
+      Pangolin covers gene bodies more widely, non-coding genes included, so
+      it often has a score where SpliceAI has none; neither scores variants
+      between genes. Hover a SpliceAI value for REVEL on a missense variant.
+      All of these are the scores gnomAD ships. <strong>pLI</strong> and
+      <strong>LOEUF</strong> are the gnomAD v4.1 constraint of the gene in
+      the Gene column (its MANE Select, else canonical, transcript): pLI is
+      the probability that the
+      gene is intolerant of loss of function, LOEUF the upper bound of the
+      ratio of observed to expected pLoF variants in gnomAD. pLI of 0.9 and
+      above, or LOEUF below 0.6, marks an intolerant gene and is shown in
+      bold; a pLoF variant in such a gene matters more. "not in gnomAD" means
+      gnomAD v4.1 genomes did not observe the variant.</li>
+      <li>Wherever the pointer turns into a question mark (a column header,
+      a gene, region, tag, score or the circled ? beside a frequency), hovering
+      shows what it means.</li>
+      <li><strong>Where each annotation comes from</strong> (shown beside it
+      on the pages, and as <code>annotation_sources</code> in the APIs): Gene,
+      GENCODE v39; Region and consequences, Ensembl VEP 105 on GENCODE 39
+      transcripts (Ensembl's precomputed consequences, and VEP run by LocusHub
+      on variants Ensembl lacks); regulatory element and TF binding site, the
+      Ensembl Regulatory Build 1.0 through VEP 105; ClinVar, the 2021-06
+      release imported by Ensembl 105; pLoF, LOFTEE as gnomAD v4.1 ran it on
+      VEP 105; allele frequencies and FILTER, gnomAD v4.1 genomes; CADD v1.6,
+      SpliceAI v1.3, Pangolin
+      (v1.3.12 / v1.4.4) and REVEL v1.3 as gnomAD v4.1 ships them; pLI and
+      LOEUF, gnomAD v4.1 gene constraint. In the
+      Fine-mapping tables the columns are coloured by source: grey for Ensembl
+      (Gene, Region), yellow for gnomAD (gnomAD AF, CADD, SpliceAI, Pangolin,
+      pLI, LOEUF); hover a
+      column header for its source.</li>
+    </ul>
+
+    <h3 id="regulatory-landscape"><a href="/explore/regulatory">Regulatory
+    landscape</a></h3>
+    <p>
+      One genomic window with every track on the same axis: genes, QTL and GWAS
+      signals, then the
+      regulatory data you choose, so you can see which elements, contacts and
+      enhancer-gene predictions
+      sit under an association.
+    </p>
+    <ul>
+      <li><strong>Locus:</strong> type a gene (window: its start ±500 kb), an
+      rsID, a variant id such as <code>chr16_53767042_T_C</code>, or a position
+      such as <code>chr16:53767042</code> (window: that position ±500 kb).</li>
+      <li><strong>QTL contexts</strong> (up to 4) and an optional
+      <strong>GWAS</strong> are drawn at the top.</li>
+      <li><strong>Annotation source</strong> chooses the regulatory data in two
+      ways, and the two add up:
+        <ul>
+          <li><strong>Choose by data source</strong> lists every source under
+          its category: Genome-wide, Chromatin signal, Chromatin states (Roadmap
+          ChromHMM), SCREEN, 3D chromatin contacts and Enhancer-gene
+          predictions. Open a level with its arrow <strong>▸</strong> (source,
+          then data type, then sample, then single files); a tick on any level
+          ticks everything under it, and a half-filled box means only some of
+          it is ticked. Samples keep the names the source gives them. Each data
+          type's row sets <strong>per biosample</strong> (how many of a
+          biosample's sets ticking that biosample adds; 0 adds none) and, for
+          links, the <strong>lowest score</strong> kept.</li>
+          <li><strong>Choose by biosamples</strong> lists cell types harmonized
+          across sources. Ticking one ticks its sets in every source, as many
+          per data type as the data source tab says.</li>
+        </ul>
+        Each tab has a filter box (sample, accession or cell) and a
+        <strong>?</strong> that explains it. At most 80 sets are drawn below
+        the genome-wide tracks, plus up to 60 Roadmap epigenomes; a tick that
+        would pass a limit is refused, and the count above the table says
+        why.</li>
+      <li><strong>Options:</strong> <strong>QTL arcs for p &lt;</strong>
+      (default 1e-5) and <strong>Focus variant at</strong>, a position; when it
+      is empty, the lead variant of the first QTL context is used, else that of
+      the GWAS. <strong>Signal scale</strong> scales each signal track to its
+      own maximum, or shares one scale per assay across biosamples.</li>
+      <li><strong>Figure:</strong> genes, QTL and GWAS at the top, then one
+      band per category in the order of the data source table, alternately
+      grey and white, with the category named on the left. Inside a band, each
+      source has its title and each sample is named as the source names it.
+      Where colors stand for classes (cCREs, chromatin states), a
+      <strong>Show legend</strong> link to the right of the tracks opens a
+      box that names each color. Ranges and maxima are written in small grey
+      text to the right of each track.</li>
+      <li><strong>After drawing:</strong> zoom with <strong>In 3×</strong>,
+      <strong>In 1.5×</strong>, <strong>Out 1.5×</strong> or <strong>Out
+      3×</strong>, or drag the figure sideways to move along the chromosome
+      (the new window is drawn when you let go), and close any track with its
+      ×; <strong>Show all</strong>
+      under the figure brings closed tracks back. The dashed <strong>guide line</strong> runs
+      through every track: click the figure to move it, or type a gene, variant
+      or position beside it. <strong>All transcripts</strong> draws every
+      GENCODE v39 transcript instead of each gene's Ensembl canonical one. The
+      table under the figure lists every track with its source, accession,
+      version and the metric drawn. Under the figure, the <strong>focus
+      variant</strong>'s annotation: its region and gene, pLoF and regulatory
+      features, gnomAD frequency, CADD and ClinVar.</li>
+    </ul>
+
+    <h3>What each regulatory track draws</h3>
+    <p>
+      Every value is the source's own metric as published; LocusHub only places
+      it on GRCh38 (hg19
+      sources were lifted over). Signals are read from the original bigWig files
+      in 600 equal bins
+      across the window.
+    </p>
+    <div class="tutorial-table-wrap">
+      <table class="tutorial-table">
+        <thead><tr><th>Track</th><th>Drawn as</th><th>Metric
+        shown</th></tr></thead>
+        <tbody>
+          <tr><td>Genes</td><td>Gene models</td><td>GENCODE v39: exons as boxes
+          (coding parts taller), introns as lines, an arrow at the
+          TSS.</td></tr>
+          <tr><td>QTL context</td><td>Arcs and points</td><td>Each variant with
+          p below the arc threshold (at most 60 per phenotype, strongest first),
+          joined to the TSS of the gene it acts on (for a caQTL, the centre of
+          its peak). Arc shade is −log10(P), relative to the strongest variant
+          in the track. For a fine-mapped phenotype, a row below shows the PIP
+          of each credible-set member.</td></tr>
+          <tr><td>GWAS</td><td>Points</td><td>−log10(P) of every variant in the
+          window.</td></tr>
+          <tr><td>ENCODE cCRE V4 (all cells), cCREs of each
+          biosample</td><td>Boxes</td><td>The cCRE class (PLS, pELS, dELS,
+          CA-H3K4me3, CA-CTCF, CA-TF, TF, CA), colored by class; <strong>Show
+          legend</strong> names the colors. No score. The biosample sets show
+          that biosample's own classification.</td></tr>
+          <tr><td>CRISPR tested elements, CRISPR positives (ENCODE benchmark,
+          K562)</td><td>Boxes; arcs</td><td>Tested elements: position only.
+          Positives: the arc to the gene, with the effect size (EffectSize);
+          more negative means knocking the element down lowers the gene more,
+          and is drawn darker.</td></tr>
+          <tr><td>PhyloP (241 mammals, 100
+          vertebrates)</td><td>Signal</td><td>phyloP score, the
+          <strong>mean</strong> per bin. Below zero means faster than neutral
+          evolution.</td></tr>
+          <tr><td>DNase-seq (ENCODE)</td><td>Signal</td><td><strong>Read-depth
+          normalized signal</strong> bigWig, the <strong>maximum</strong> per
+          bin.</td></tr>
+          <tr><td>ATAC-seq, H3K4me3, H3K27ac, H3K4me1, CTCF
+          (ENCODE)</td><td>Signal</td><td><strong>Signal p-value</strong> bigWig
+          (−log10 p of enrichment over control from the ENCODE pipeline), the
+          <strong>maximum</strong> per bin.</td></tr>
+          <tr><td>Roadmap ChromHMM 25-state</td><td>Colored segments</td><td>The
+          chromatin state of each segment (imputed 25-state model), in Roadmap's
+          colors; <strong>Show legend</strong> names every state. No
+          score.</td></tr>
+          <tr><td>SCREEN cCRE-gene links (Intact-HiC, CTCF and RNAPII
+          ChIA-PET)</td><td>Arcs</td><td>SCREEN's <code>Score</code> column for
+          the cCRE-gene link.</td></tr>
+          <tr><td>SCREEN cCRE-gene links (CRISPRi)</td><td>Arcs</td><td>SCREEN's
+          <code>Effect size</code> column.</td></tr>
+          <tr><td>ENCODE-rE2G, ENCODE-rE2G
+          (extended)</td><td>Arcs</td><td><strong>ENCODE-rE2G score</strong>
+          (<code>Score</code>) of the thresholded predictions, element to target
+          gene TSS.</td></tr>
+          <tr><td>ABC (Nasser 2021)</td><td>Arcs</td><td><strong>ABC
+          score</strong> (<code>ABC.Score</code>), element to target gene
+          TSS.</td></tr>
+          <tr><td>scE2G multiome, scE2G ATAC (Sheth
+          2025)</td><td>Arcs</td><td><strong>E2G.Score.qnorm</strong>. Only
+          pairs at or above the authors' threshold are kept: 0.177 with RNA
+          pseudobulk TPM ≥ 1 (multiome), 0.174 (ATAC).</td></tr>
+          <tr><td>PCHi-C (Javierre 2016)</td><td>Arcs</td><td><strong>CHiCAGO
+          score</strong> in that cell type's column of the peak matrix; pairs
+          scoring at least 5 in that cell type.</td></tr>
+          <tr><td>PCHi-C (Jung 2019)</td><td>Arcs</td><td><strong>−log10 p
+          (distance adjusted)</strong> as published, bait at its gene's
+          TSS.</td></tr>
+          <tr><td>Hi-C loops (ENCODE)</td><td>Arcs</td><td><strong>Observed
+          contacts</strong> (the <code>observed</code> column of the loop
+          file).</td></tr>
+          <tr><td>ChIA-PET loops (ENCODE)</td><td>Arcs</td><td><strong>PET
+          count</strong> (the file's score column).</td></tr>
+          <tr><td>ReMap 2022 TF peaks</td><td>List under the
+          figure</td><td>Every TF with a ChIP-seq peak covering the focus
+          variant. No score.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <ul>
+      <li><strong>Arcs:</strong> height grows with the distance spanned. Shade
+      is the source's score placed within the range of that data type over every
+      biosample drawn, so the same shade means the same score across biosamples;
+      the score's name and that range are written to the right of the track.
+      Scores of different sources are on different
+      scales and should not be compared with each other.</li>
+      <li><strong>Many links:</strong> a link track draws at most 300 links with
+      an end in the window, the highest-scoring first; the table under the
+      figure says how many there were (for example, "300 strongest of 1,204 in
+      window"). <strong>Lowest score</strong> removes weaker links before that
+      limit.</li>
+      <li><strong>Signals:</strong> the track's maximum in the window is
+      written to the right of it. Values come from each experiment's own processing, so with a
+      shared scale, differences in sequencing depth or normalization also
+      show.</li>
     </ul>
   </section>
 
   <section class="tutorial-section tutorial-api" id="request-from-api">
     <h2>Request data from the API</h2>
     <p>
-      Everything the <a href="/search-data">Search data</a> page shows is also available as JSON at
-      <code>/api/search-data</code>, so you can fetch it from Python (or any HTTP client) with the same
+      Everything the <a href="/search-data">Search data</a> page shows is also
+      available as JSON at
+      <code>/api/search-data</code>, so you can fetch it from Python (or any
+      HTTP client) with the same
       search terms.
     </p>
 
     <h3>Parameters</h3>
     <div class="tutorial-table-wrap">
       <table class="tutorial-table">
-        <thead><tr><th>Parameter</th><th>Required</th><th>Meaning</th></tr></thead>
+        <thead><tr><th>Parameter</th><th>Required</th>
+        <th>Meaning</th></tr></thead>
         <tbody>
-          <tr><td class="mono">q</td><td>yes</td><td>Gene symbol (<code>TP53</code>), Ensembl ID (<code>ENSG00000141510</code>), rsID (<code>rs1042522</code>), or position (<code>chr17:7676154</code>).</td></tr>
-          <tr><td class="mono">p</td><td>no</td><td>p-value threshold: only associations with a p-value below it are returned. Default <code>{{ default_p }}</code>; any number between 0 and 1 (<code>1</code> returns everything).</td></tr>
-          <tr><td class="mono">datasets</td><td>no</td><td>Limit the search to specific datasets, comma-separated, e.g. <code>qtl:1,qtl:5,gwas:1</code>. Default: all datasets.</td></tr>
+          <tr><td class="mono">q</td><td>yes</td><td>Gene symbol
+          (<code>TP53</code>), Ensembl ID (<code>ENSG00000141510</code>), rsID
+          (<code>rs1042522</code>), or position
+          (<code>chr17:7676154</code>).</td></tr>
+          <tr><td class="mono">p</td><td>no</td><td>p-value threshold: only
+          associations with a p-value below it are returned. Default
+          <code>{{ default_p }}</code>; any number between 0 and 1
+          (<code>1</code> returns everything).</td></tr>
+          <tr><td class="mono">datasets</td><td>no</td><td>Limit the search to
+          specific datasets, comma-separated, e.g.
+          <code>qtl:1,qtl:5,gwas:1</code>. Default: all datasets.</td></tr>
         </tbody>
       </table>
     </div>
@@ -130,36 +569,290 @@ print(data["type"], data["n_contexts"], "contexts,", data["n_rows"], "rows")
 
 # The same table as the Search data page, row for row
 df = pd.DataFrame(data["rows"])</code></pre>
-    <p>Try it in the browser: <a href="/api/search-data?q=TP53&amp;p={{ default_p }}"><code>/api/search-data?q=TP53&amp;p={{ default_p }}</code></a>.
+    <p>Try it in the browser: <a
+      href="/api/search-data?q=TP53&amp;p={{ default_p }}"><code>/api/search-data?q=TP53&amp;p={{ default_p }}</code></a>.
       The interactive reference is at <a href="/docs">/docs</a>.</p>
 
     <h3>Response</h3>
     <ul>
-      <li><code>type</code> is <code>"gene"</code> or <code>"variant"</code>; <code>gene</code> / <code>variant</code> describe what was resolved (symbol, Ensembl ID and coordinates, or chromosome, position and rsID).</li>
-      <li><code>datasets_searched</code> and <code>datasets_failed</code> (could not be searched in time — retrying usually works) summarize the search.</li>
-      <li><code>rows</code> follows the table on the <a href="/search-data">Search data</a> page — same rows and order:
-        gene searches <code>context</code>, <code>dataset</code>, <code>type</code>, <code>phenotype</code>, <code>lead_snp</code>, <code>variant</code>, <code>pvalue</code>, <code>beta</code>;
-        variant searches <code>context</code>, <code>dataset</code>, <code>type</code>, <code>phenotype</code>, <code>pvalue</code>, <code>beta</code>
-        (<code>phenotype</code> is <code>null</code> for GWAS rows). QTL rows also include <code>median_tpm</code> when that phenotype has a stored value; the field is omitted otherwise. p-values, β, and median TPM come back at full precision; the page only rounds p-values and β for display.</li>
-      <li><code>n_contexts</code> and <code>n_rows</code> count the contexts and table rows.</li>
-      <li>Gene searches cover QTL only (GWAS has no gene concept); variant searches cover QTL and GWAS.</li>
-      <li>Errors return <code>{"query": ..., "error": ...}</code> with status <code>400</code> (missing <code>q</code>, invalid <code>p</code>, unrecognized input, or a region — use the Data browser for regions) or <code>404</code> (unknown gene or rsID).</li>
+      <li><code>type</code> is <code>"gene"</code> or <code>"variant"</code>;
+      <code>gene</code> / <code>variant</code> describe what was resolved
+      (symbol, Ensembl ID and coordinates, or chromosome, position and
+      rsID).</li>
+      <li><code>annotations</code> (variant searches; <code>null</code> for a
+      gene) has one entry per allele pair annotated at the position:
+      <code>ref</code>, <code>alt</code>, <code>gene</code> (the GENCODE 39
+      gene it lies in, or the nearest protein-coding one with its
+      <code>distance</code>), <code>region</code> and
+      <code>region_detail</code> (from its most severe Ensembl 105
+      consequence, e.g. Coding / missense, Splice site / donor, Intron),
+      <code>consequences</code>, <code>impact</code>, <code>elements</code>
+      (regulatory features), <code>clinvar</code>, gnomAD v4.1 genomes
+      <code>gnomad_af</code>, <code>gnomad_af_groups</code>,
+      <code>gnomad_grpmax</code>, <code>gnomad_filter</code>,
+      <code>cadd_phred</code>, <code>spliceai_ds_max</code>,
+      <code>revel_max</code> and LOFTEE's <code>lof</code> call. The list is
+      empty when neither annotation table has the variant.</li>
+      <li><code>datasets_searched</code> and <code>datasets_failed</code> (could
+      not be searched in time — retrying usually works) summarize the
+      search.</li>
+      <li><code>rows</code> follows the table on the <a
+        href="/search-data">Search data</a> page — same rows and order:
+        gene searches <code>context</code>, <code>dataset</code>,
+        <code>type</code>, <code>phenotype</code>, <code>lead_snp</code>,
+        <code>variant</code>, <code>pvalue</code>, <code>beta</code>;
+        variant searches <code>context</code>, <code>dataset</code>,
+        <code>type</code>, <code>phenotype</code>, <code>pvalue</code>,
+        <code>beta</code>
+        (<code>phenotype</code> is <code>null</code> for GWAS rows). QTL rows
+        also include <code>median_tpm</code> when that phenotype has a stored
+        value; the field is omitted otherwise. p-values, β, and median TPM come
+        back at full precision; the page only rounds p-values and β for
+        display.</li>
+      <li><code>n_contexts</code> and <code>n_rows</code> count the contexts and
+      table rows.</li>
+      <li>Gene searches cover QTL only (GWAS has no gene concept); variant
+      searches cover QTL and GWAS.</li>
+      <li>Errors return <code>{"query": ..., "error": ...}</code> with status
+      <code>400</code> (missing <code>q</code>, invalid <code>p</code>,
+      unrecognized input, or a region — use the Data browser for regions) or
+      <code>404</code> (unknown gene or rsID).</li>
     </ul>
     <script>
-      // Fill in the address this page was actually reached at (works behind proxies/tunnels).
+      // Fill in the address this page was actually reached at (works behind
+      // proxies/tunnels).
       document.getElementById("tutorial-origin").textContent = location.origin;
+    </script>
+  </section>
+
+  <section class="tutorial-section tutorial-api" id="regulatory-api">
+    <h2>Request regulatory data from the API</h2>
+    <p>
+      <code>/api/regulatory-data</code> returns the regulatory evidence for one
+      gene or one variant as
+      JSON. The same data are drawn on the <a
+        href="/explore/regulatory">Regulatory landscape</a>.
+    </p>
+    <ul>
+      <li><strong>Gene</strong> (<code>KLF1</code> or
+      <code>ENSG00000105610</code>): the gene (GENCODE v39 coordinates, strand,
+      its Ensembl canonical transcript and TSS) and every link that names it,
+      from ENCODE-rE2G, ABC, scE2G, SCREEN's cCRE-gene links, the ENCODE CRISPR
+      benchmark and both PCHi-C studies, plus the Hi-C and ChIA-PET loops with
+      an anchor on its TSS.</li>
+      <li><strong>Variant or position</strong> (<code>rs1421085</code>,
+      <code>chr16_53767042_T_C</code> or <code>chr16:53767042</code>): every
+      link with an end on that base (loops included); the elements on it (the
+      cCRE registry, the cCRE's class in each biosample, TF ChIP-seq peaks from
+      ReMap 2022, CRISPR-tested elements); and the variant's QTL and GWAS
+      associations with <code>p</code> below the threshold in every context, as
+      <code>/api/search-data</code> gives them.</li>
+    </ul>
+
+    <h3>Parameters</h3>
+    <div class="tutorial-table-wrap">
+      <table class="tutorial-table">
+        <thead><tr><th>Parameter</th><th>Required</th>
+        <th>Meaning</th></tr></thead>
+        <tbody>
+          <tr><td class="mono">q</td><td>yes</td><td>Gene symbol, Ensembl ID,
+          rsID, variant ID (<code>chr16_53767042_T_C</code>) or position
+          (<code>chr16:53767042</code>).</td></tr>
+          <tr><td class="mono">p</td><td>no</td><td>For a variant: only
+          associations with a p-value below it. Default
+          <code>{{ default_p }}</code>.</td></tr>
+          <tr><td class="mono">sources</td><td>no</td><td>Limit the links to
+          some sources, comma-separated: <code>re2g</code>, <code>abc</code>,
+          <code>sce2g</code>, <code>screen</code>, <code>crispr</code>,
+          <code>pchic</code>, <code>hic</code>, <code>chiapet</code>. Default:
+          all.</td></tr>
+          <tr><td class="mono">limit</td><td>no</td><td>The most links returned
+          (default 5,000, at most 50,000), ordered by source, then sample, then
+          score; <code>links_truncated</code> says whether more were
+          found.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>Example (Python)</h3>
+<pre class="tutorial-code"><code>import requests
+import pandas as pd
+
+base = "<span class="tutorial-origin-reg">https://your-locushub-host</span>"
+
+# A gene: its links in every source
+gene = requests.get(f"{base}/api/regulatory-data", params={"q": "KLF1"}, timeout=120).json()
+print(gene["gene"]["tss"], gene["n_links"], gene["links_by_source"])
+links = pd.DataFrame(gene["links"])
+
+# A variant: links and elements on its base, and its associations with p &lt; 1e-5
+var = requests.get(f"{base}/api/regulatory-data", params={"q": "rs1421085", "p": 1e-5}, timeout=120).json()
+print(var["tfs"])
+assoc = pd.DataFrame(var["associations"])</code></pre>
+    <p>Try it in the browser: <a
+      href="/api/regulatory-data?q=KLF1&amp;sources=abc"><code>/api/regulatory-data?q=KLF1&amp;sources=abc</code></a>.</p>
+
+    <h3>Response</h3>
+    <ul>
+      <li><code>type</code> is <code>"gene"</code> or <code>"variant"</code>. A
+      gene comes with <code>gene</code> (<code>symbol</code>,
+      <code>ensembl_id</code>, <code>chrom</code>, <code>start</code>,
+      <code>end</code>, <code>strand</code>, <code>tss</code>,
+      <code>canonical_transcript</code>, <code>constraint</code>); a variant
+      with <code>variant</code>
+      (<code>rsid</code>, <code>chrom</code>, <code>position</code>) and
+      <code>annotations</code>, as in the Search data API above.</li>
+      <li><code>links</code>: one row per link. <code>source</code>,
+      <code>data_type</code> and <code>kind</code> say what it is;
+      <code>biosample</code> is the sample as the source names it,
+      <code>cell</code> LocusHub's harmonized cell type, <code>accession</code>
+      and <code>experiment</code> the source's file and experiment.
+      <code>start1</code>, <code>end1</code>, <code>start2</code>,
+      <code>end2</code> are its two ends on <code>chrom</code>;
+      <code>gene_end</code> says which end is the gene (<code>null</code> for a
+      loop) and <code>gene</code> names it. <code>score</code> is the source's
+      own score, <code>score_name</code> what it is (see <a
+        href="#regulatory-landscape">What each regulatory track draws</a>).
+      <code>links_by_source</code> counts every link found per source and
+      <code>n_links_found</code> their total, before <code>limit</code>; raise
+      <code>limit</code> or choose <code>sources</code> when
+      <code>links_truncated</code> is true.</li>
+      <li><code>elements</code> (a variant): <code>element</code> is
+      <code>cCRE</code> (with <code>ccre</code> and <code>ccre_class</code>: the
+      registry's class, or a biosample's own), <code>TF ChIP-seq peak</code>
+      (<code>tf</code>, and <code>tf_cells</code> where ReMap found it) or
+      <code>CRISPR-tested element</code> (<code>tested_genes</code>);
+      <code>tfs</code> lists the TFs.</li>
+      <li><code>associations</code> (a variant): the rows of the <a
+        href="/search-data">Search data</a> table for that variant:
+      <code>context</code>, <code>dataset</code>, <code>type</code>,
+      <code>phenotype</code>, <code>pvalue</code>, <code>beta</code>, best
+      first.</li>
+      <li>Coordinates are GRCh38. Intervals
+      (<code>start</code>/<code>end</code>) are 0-based and half-open, as in
+      BED; a variant's <code>position</code>, a gene's
+      <code>start</code>/<code>end</code> and <code>tss</code> are 1-based, as
+      in GENCODE and dbSNP.</li>
+      <li>Errors return <code>{"query": ..., "error": ...}</code> with status
+      <code>400</code> (missing or unrecognized <code>q</code>, a region, an
+      unknown source, a bad <code>p</code> or <code>limit</code>) or
+      <code>404</code> (unknown gene or rsID). The first request for a
+      gene-dense locus can take some seconds; repeated ones are fast.</li>
+    </ul>
+    <script>
+      for (const el of document.querySelectorAll(".tutorial-origin-reg"))
+        el.textContent = location.origin;
+    </script>
+  </section>
+
+  <section class="tutorial-section tutorial-api" id="annotation-api">
+    <h2>Request variant annotations from the API</h2>
+    <p>
+      <code>/api/variant-annotation</code> returns what LocusHub knows about
+      variants: their gene and that gene's constraint, the region and every
+      consequence, regulatory features, ClinVar, gnomAD v4.1 frequencies
+      (overall and by genetic ancestry), CADD, SpliceAI, Pangolin, REVEL and
+      the LOFTEE pLoF call, the same fields the Fine-mapping tables and the
+      Search data card show. <code>/api/gene-constraint</code> returns genes'
+      pLI and LOEUF. Both answer only these lookups, so they are fast, and
+      take up to 200 queries a call.
+    </p>
+
+    <h3>Parameters</h3>
+    <div class="tutorial-table-wrap">
+      <table class="tutorial-table">
+        <thead><tr><th>Endpoint and parameter</th><th>Meaning</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>/api/variant-annotation?q=</code></td><td>Variants,
+          comma-separated or repeated: an rsID (<code>rs4148974</code>), a
+          position (<code>chr21:42903610</code>: every allele pair there) or a
+          variant (<code>chr21_42903610_C_T</code> or
+          <code>21:42903610:C:T</code>, either allele order).</td></tr>
+          <tr><td><code>/api/gene-constraint?gene=</code></td><td>Genes,
+          comma-separated or repeated: a symbol (<code>TP53</code>) or an
+          Ensembl id (<code>ENSG00000141510</code>).</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>Example (Python)</h3>
+<pre class="tutorial-code"><code>import requests
+import pandas as pd
+
+base = "<span class="tutorial-origin-ann">https://your-locushub-host</span>"
+
+# Variants: one row per allele pair, gene constraint alongside
+r = requests.get(f"{base}/api/variant-annotation",
+                 params={"q": "rs4148974,chr19:44908684"}, timeout=60).json()
+rows = [{"query": x["query"], **a, "gene": a["gene"]["symbols"],
+         "pli": (a["gene"].get("constraint") or {}).get("pli")}
+        for x in r["results"] for a in x.get("annotations", [])]
+print(pd.DataFrame(rows)[["query", "ref", "alt", "region", "gnomad_af",
+                          "cadd_phred", "lof", "pli"]])
+
+# Genes: pLI and LOEUF
+g = requests.get(f"{base}/api/gene-constraint",
+                 params={"gene": "TP53,NDUFV3"}, timeout=60).json()
+for x in g["results"]:
+    print(x["gene"]["symbol"], x["constraint"])</code></pre>
+    <p>Try it in the browser: <a
+      href="/api/variant-annotation?q=rs4148974"><code>/api/variant-annotation?q=rs4148974</code></a>,
+      <a
+      href="/api/gene-constraint?gene=TP53"><code>/api/gene-constraint?gene=TP53</code></a>.</p>
+
+    <h3>Response</h3>
+    <ul>
+      <li><code>results</code> has one entry per query, in order: its
+      <code>query</code>, and <code>error</code> when it could not be
+      resolved (the others are still answered).</li>
+      <li>A variant: <code>variant</code> (<code>chrom</code>,
+      <code>position</code>, <code>rsid</code>) and <code>annotations</code>,
+      one per allele pair annotated there (empty when none is):
+      <code>ref</code>, <code>alt</code>, <code>gene</code>
+      (<code>symbols</code>, <code>ensembl_id</code>, <code>type</code>,
+      <code>relation</code> <code>in</code> or <code>near</code> with
+      <code>distance</code>, and <code>constraint</code>),
+      <code>region</code>, <code>region_detail</code>,
+      <code>region_meaning</code>, <code>most_severe</code>,
+      <code>consequences</code>, <code>impact</code>, <code>elements</code>,
+      <code>clinvar</code>, <code>in_gnomad</code>, <code>gnomad_af</code>,
+      <code>gnomad_af_groups</code>, <code>gnomad_grpmax</code>,
+      <code>gnomad_af_grpmax</code>, <code>gnomad_filter</code>,
+      <code>cadd_phred</code>, <code>spliceai_ds_max</code>,
+      <code>pangolin_largest_ds</code>, <code>revel_max</code>,
+      <code>lof</code>, <code>lof_genes</code>, <code>lof_mane</code>,
+      <code>lof_filter</code>, <code>lof_flags</code>.
+      <code>annotation_sources</code> names each field's source and
+      version.</li>
+      <li>A gene: <code>gene</code> (<code>symbol</code>,
+      <code>ensembl_id</code>, <code>chrom</code>, <code>start</code>,
+      <code>end</code>) and <code>constraint</code> (<code>pli</code>,
+      <code>loeuf</code>, <code>loeuf_decile</code>, <code>flags</code>), or
+      <code>null</code> when gnomAD has none; <code>source</code> names it.
+      Gene searches of the Search data and regulatory APIs carry the same
+      <code>constraint</code>.</li>
+      <li>Errors for the whole call (no query, more than 200) return
+      <code>{"error": ...}</code> with status <code>400</code>.</li>
+    </ul>
+    <script>
+      for (const el of document.querySelectorAll(".tutorial-origin-ann"))
+        el.textContent = location.origin;
     </script>
   </section>
 
   <section class="tutorial-section">
     <h2>GWAS datasets</h2>
-    <p>{{ gwas_rows|length }} dataset{{ '' if gwas_rows|length == 1 else 's' }} currently available.</p>
+    <p>{{ gwas_rows|length }} dataset{{ '' if gwas_rows|length == 1 else 's' }}
+    currently available.</p>
     {% if gwas_rows %}
     <div class="tutorial-table-wrap">
       <table class="tutorial-table" id="tutorial-gwas-table">
-        <thead><tr><th>Datasource</th><th>Accession ID</th><th>Trait ID</th><th>Population</th></tr></thead>
+        <thead><tr><th>Datasource</th><th>Accession ID</th><th>Trait
+        ID</th><th>Population</th></tr></thead>
         <tbody>{% for row in gwas_rows %}<tr>
-          <td>{{ row.datasource }}</td><td class="mono">{{ row.accession_id }}</td>
+          <td>{{ row.datasource }}</td><td
+            class="mono">{{ row.accession_id }}</td>
           <td>{{ row.trait_id }}</td><td class="mono">{{ row.population }}</td>
         </tr>{% endfor %}</tbody>
       </table>
@@ -169,15 +862,18 @@ df = pd.DataFrame(data["rows"])</code></pre>
 
   <section class="tutorial-section">
     <h2>QTL datasets</h2>
-    <p>{{ qtl_rows|length }} QTL list{{ '' if qtl_rows|length == 1 else 's' }} currently available.</p>
+    <p>{{ qtl_rows|length }} QTL list{{ '' if qtl_rows|length == 1 else 's' }}
+    currently available.</p>
     {% if qtl_rows %}
     <div class="tutorial-table-wrap">
       <table class="tutorial-table" id="tutorial-qtl-table">
         <thead><tr>
-          <th>Dataset</th><th>Source project ID</th><th>QTL type</th><th>Population</th><th>Context</th>
+          <th>Dataset</th><th>Source project ID</th><th>QTL
+          type</th><th>Population</th><th>Context</th>
         </tr></thead>
         <tbody>{% for row in qtl_rows %}<tr>
-          <td>{{ row.dataset }}</td><td class="mono">{{ row.source_project_id }}</td>
+          <td>{{ row.dataset }}</td><td
+            class="mono">{{ row.source_project_id }}</td>
           <td><span class="badge badge-blue">{{ row.qtl_type }}</span></td>
           <td class="mono">{{ row.population }}</td><td>{{ row.context }}</td>
         </tr>{% endfor %}</tbody>

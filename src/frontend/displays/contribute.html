@@ -1,0 +1,290 @@
+{% extends "layout.html" %}
+{% block title %}Contribute your data — LocusHub{% endblock %}
+{% block head %}
+{# Styled like Tutorial and Explore: the shared page title and lede (with
+   their entrance), Tutorial's step cards, and Explore's sections without
+   frames, their fields on a pale panel, its ? help and its buttons. #}
+<style>
+  .contribute-page {
+    width: var(--page-content-width); margin: 0 auto;
+    padding: clamp(32px, 5vw, 56px) 0 64px;
+  }
+  .ct-steps {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px; margin: 0 0 40px; padding: 0; list-style: none;
+  }
+  .ct-steps .tutorial-step {
+    border: 1px solid var(--line); padding: 16px; background: var(--surface);
+  }
+  .ct-steps strong { display: block; color: var(--ink); margin-bottom: 5px; }
+  .ct-steps span { color: var(--muted); font-size: 15px; line-height: 1.6; }
+  .ct-section { margin-top: 38px; }
+  .ct-section:first-child { margin-top: 0; }
+  .ct-section h2 { font-size: 20px; margin: 0 0 6px; }
+  .ct-intro { color: var(--muted); font-size: 15px; margin: 0 0 16px; }
+  .ct-panel {
+    background: #f5f7fa; border-radius: 12px; padding: 18px 20px 20px;
+  }
+  .ct-grid {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px 28px;
+  }
+  .ct-grid .ct-wide { grid-column: 1 / -1; }
+  .ct-panel > .ct-grid { margin-top: 18px; }
+  .ct-panel > .ct-grid:first-child { margin-top: 0; }
+  @media (max-width: 760px) {
+    .ct-steps, .ct-grid { grid-template-columns: minmax(0, 1fr); }
+  }
+  .ct-field label {
+    display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+    font-size: 13px; font-weight: 600; color: #334155; margin-bottom: 5px;
+  }
+  .ct-field label code { font-weight: 400; font-size: 11.5px; }
+  .ct-req { color: #b42318; font-weight: 600; }
+  .ct-field label .ct-req { margin-left: -3px; }
+  .ct-field input, .ct-field select, .ct-field textarea {
+    width: 100%; font: inherit; font-size: 14px; padding: 7px 9px;
+    border: 1px solid #d5dbe3; border-radius: 6px; background: #fff;
+    color: var(--ink);
+  }
+  .ct-field input[type="file"] { padding: 6px; }
+  .ct-field textarea { min-height: 84px; resize: vertical; }
+  .ct-field input:hover, .ct-field select:hover,
+  .ct-field textarea:hover { border-color: var(--faint); }
+  .ct-field input:focus, .ct-field select:focus, .ct-field textarea:focus {
+    outline: none; border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(18, 19, 23, 0.10);
+  }
+  /* the ? beside a label, as in Explore; its explanation shows on hover */
+  .ct-q {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 18px; height: 18px; border-radius: 50%; background: #e6ebf2;
+    color: #475569; font-size: 11px; font-weight: 600; cursor: help;
+  }
+  .ct-help { font-size: 12.5px; color: var(--muted); margin: 5px 0 0; }
+  .ct-err { font-size: 12.5px; color: #b42318; margin: 4px 0 0; }
+  .ct-err:empty { display: none; }
+  .ct-field.ct-invalid input, .ct-field.ct-invalid select {
+    border-color: #b42318;
+  }
+  .ct-file-note { font-size: 13px; margin: 10px 0 0; color: var(--muted); }
+  .ct-file-note code { font-size: 12px; }
+  .ct-actions {
+    display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+    margin-top: 32px;
+  }
+  .ct-actions .sd-submit { height: 40px; padding: 0 24px; font-size: 15px; }
+  .ct-status { font-size: 14px; color: var(--muted); }
+  .ct-status.ct-bad { color: #b42318; }
+  .ct-progress { width: 220px; height: 8px; }
+  .ct-done {
+    animation: lv-text-in 0.6s cubic-bezier(0.2, 0, 0, 1) both;
+  }
+  .ct-done h2 { color: #067647; }
+  .ct-id-label { font-size: 13px; color: var(--muted); margin: 0 0 2px; }
+  .ct-id {
+    font-size: 26px; font-weight: 600; letter-spacing: 0.5px;
+    margin: 0 0 12px; color: var(--ink); user-select: all;
+  }
+  .ct-done dl {
+    display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px;
+    font-size: 14px; margin: 14px 0 0;
+  }
+  .ct-done dt { color: var(--muted); }
+  .ct-done dd { margin: 0; overflow-wrap: anywhere; }
+</style>
+{% endblock %}
+
+{% macro input(f, id) %}
+{% if f.kind == "select" %}
+<select id="{{ id }}" name="{{ f.key }}">
+  {% for value, label in f.options %}
+  <option value="{{ value }}">{{ label }}</option>
+  {% endfor %}
+</select>
+{% elif f.kind == "column" %}
+<input id="{{ id }}" name="{{ f.key }}" type="text" list="ct-columns"
+  data-column data-guesses="{{ f.guesses | join(',') }}" maxlength="200"
+  autocomplete="off" spellcheck="false"
+  placeholder="{{ 'Column name in your file' if f.required
+    else 'Leave empty if the file has none' }}" />
+{% elif f.kind == "textarea" %}
+<textarea id="{{ id }}" name="{{ f.key }}"
+  maxlength="5000"></textarea>
+{% else %}
+<input id="{{ id }}" name="{{ f.key }}"
+  type="{{ 'number' if f.kind == 'number' else f.kind }}"
+  {% if f.kind == "number" %}min="1" step="1"{% endif %}
+  maxlength="500" placeholder="{{ f.placeholder }}"
+  value="{{ f.default }}" />
+{% endif %}
+{% endmacro %}
+
+{% macro field(item) %}
+{% set f = item.field %}
+<div class="ct-field{{ ' ct-wide' if f.key == 'gene_id_mode' else '' }}"
+  data-key="{{ f.key }}" data-gwas="{{ 'yes' if item.gwas
+  else '' }}" data-qtl="{{ 'yes' if item.qtl else '' }}"
+  data-required="{{ 'yes' if f.required else '' }}"{% if f.show_if %}
+  data-show-key="{{ f.show_if[0] }}" data-show-value="{{ f.show_if[1]
+  }}"{% endif %} hidden>
+  <label for="m-{{ item.uid }}">{{ f.label }}{% if f.required %}<span
+    class="ct-req" aria-label="required">*</span>{% endif %}{% if f.tip
+    %}<span class="ct-q" tabindex="0" role="img"
+      aria-label="What this means" data-tip="{{ f.tip }}">?</span>{% endif %}
+    <code>{{ f.key }}</code></label>
+  {{ input(f, "m-" ~ item.uid) }}
+  <p class="ct-help">{{ f.help }}</p>
+  <p class="ct-err" aria-live="polite"></p>
+</div>
+{% endmacro %}
+
+{% block content %}
+<main class="contribute-page">
+  <h1>Contribute your data</h1>
+  <p class="lede">Share GWAS or QTL summary statistics with LocusHub. We
+    review every submission before it is added to the LocusCompare2 database,
+    and no one else sees it until then. No account is needed.</p>
+  <ol class="ct-steps">
+    <li class="tutorial-step"><strong>1. Choose the data type</strong>
+      <span>GWAS, or a QTL type. The fields that follow are the columns of
+        the LocusCompare2 import manifest for that type.</span></li>
+    <li class="tutorial-step"><strong>2. Choose your file</strong>
+      <span>Tab, comma or space separated, gzipped or not, up to
+        {{ "%g" | format(max_gb) }} GB. Its column names are read in your
+        browser and offered as you fill in the columns.</span></li>
+    <li class="tutorial-step"><strong>3. Describe it and submit</strong>
+      <span>Fields marked <span class="ct-req">*</span> are required. You
+        get a submission ID to refer to it, and we keep your contact
+        details with the data.</span></li>
+  </ol>
+
+  <form class="ct-form" id="ct-form" novalidate
+    data-gene-modes="{{ gene_modes | tojson | forceescape }}">
+    <section class="ct-section">
+      <h2>Data type</h2>
+      <div class="ct-panel">
+        <div class="ct-grid">
+          <div class="ct-field" data-key="data_type" data-required="yes">
+            <label for="ct-data-type">Data type<span
+              class="ct-req">*</span></label>
+            <select id="ct-data-type" name="data_type">
+              <option value="">Choose a data type</option>
+              {% for value, label in data_types %}
+              <option value="{{ value }}">{{ label }}</option>
+              {% endfor %}
+            </select>
+            <p class="ct-err" aria-live="polite"></p>
+          </div>
+          <div class="ct-field" data-key="other_type" hidden>
+            <label for="ct-other-type">QTL type name<span
+              class="ct-req">*</span></label>
+            <input id="ct-other-type" name="other_type" type="text"
+              maxlength="20" placeholder="hQTL" />
+            <p class="ct-help">A short name ending in QTL.</p>
+            <p class="ct-err" aria-live="polite"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="ct-section" id="ct-about" hidden>
+      <h2>About the data</h2>
+      <p class="ct-intro">The study, and for QTLs the tissue and cell type
+        this file describes. Submit one file per tissue or cell type.</p>
+      <div class="ct-panel">
+        <div class="ct-grid">
+          {% for item in sections.about %}
+          {{ field(item) }}
+          {% endfor %}
+        </div>
+      </div>
+    </section>
+
+    <section class="ct-section" id="ct-file" hidden>
+      <h2>File and columns</h2>
+      <p class="ct-intro">Choose the summary statistics file, then give the
+        name of the column that holds each value; we fill in the ones we
+        recognize. Positions and alleles should be on GRCh38.</p>
+      <div class="ct-panel">
+        <div class="ct-field" data-key="upload" data-required="yes">
+          <label for="ct-upload">Summary statistics file<span
+            class="ct-req">*</span></label>
+          <input id="ct-upload" type="file"
+            accept=".tsv,.txt,.csv,.gz,.bgz" />
+          <p class="ct-file-note" id="ct-file-note" aria-live="polite"></p>
+          <datalist id="ct-columns"></datalist>
+          <p class="ct-err" aria-live="polite"></p>
+        </div>
+        <div class="ct-grid">
+          {% for item in sections.file %}
+          {{ field(item) }}
+          {% endfor %}
+        </div>
+      </div>
+    </section>
+
+    <section class="ct-section" id="ct-links" hidden>
+      <h2>Links</h2>
+      <p class="ct-intro">Where the data and its paper can be found, if they
+        are public.</p>
+      <div class="ct-panel">
+        <div class="ct-grid">
+          {% for item in sections.links %}
+          {{ field(item) }}
+          {% endfor %}
+        </div>
+      </div>
+    </section>
+
+    <section class="ct-section" id="ct-contact" hidden>
+      <h2>Your contact details</h2>
+      <p class="ct-intro">Kept with the submission so it can be traced to
+        you; only the LocusHub team sees them.</p>
+      <div class="ct-panel">
+        <div class="ct-grid">
+          {% for f in contact_fields %}
+          <div class="ct-field{{ ' ct-wide' if f.kind == 'textarea'
+            else '' }}" data-key="{{ f.key }}" data-contact="yes"
+            data-required="{{ 'yes' if f.required else '' }}">
+            <label for="c-{{ f.key }}">{{ f.label }}{% if f.required
+              %}<span class="ct-req" aria-label="required">*</span>{% endif
+              %}</label>
+            {{ input(f, "c-" ~ f.key) }}
+            <p class="ct-help">{{ f.help }}</p>
+            <p class="ct-err" aria-live="polite"></p>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </section>
+
+    <div class="ct-actions" id="ct-actions" hidden>
+      <button type="submit" class="sd-submit" id="ct-submit">Submit
+        data</button>
+      <progress class="ct-progress" id="ct-progress" max="1" value="0"
+        hidden></progress>
+      <span class="ct-status" id="ct-status" aria-live="polite"></span>
+    </div>
+  </form>
+
+  <section class="ct-section ct-done" id="ct-done" hidden role="status">
+    <h2>Submission successful</h2>
+    <p class="ct-intro">Please keep the submission ID and quote it whenever
+      you contact us about this data. We will review the submission and
+      write to <span id="ct-done-email"></span>.</p>
+    <div class="ct-panel">
+      <p class="ct-id-label">Your submission ID</p>
+      <p class="ct-id mono" id="ct-done-id"></p>
+      <dl>
+        <dt>Data type</dt><dd id="ct-done-type"></dd>
+        <dt>File</dt><dd id="ct-done-file"></dd>
+        <dt>SHA-256</dt><dd class="mono" id="ct-done-sha"></dd>
+        <dt>Submitted by</dt><dd id="ct-done-who"></dd>
+        <dt>Received</dt><dd id="ct-done-time"></dd>
+      </dl>
+    </div>
+  </section>
+</main>
+<script src="{{ asset('js/contribute.js') }}"></script>
+{% endblock %}

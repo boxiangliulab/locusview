@@ -15,6 +15,9 @@ dependencies = [
     "pydantic-settings>=2.4",
     "pymysql>=1.1",  # legacy MySQL colotool DB — kept for reference, unused by default now
     "pg8000>=1.31",  # pure-Python driver for the new Postgres locuscompare2 DB
+    "pybigwig>=0.3.22",
+    "numpy>=2",
+    "pysam>=0.22",
 ]
 
 [project.scripts]
@@ -46,7 +49,7 @@ packages = ["src/backend/locusview"]
 
 # ── Ruff: linter + formatter ───────────────────────────────────────────────
 [tool.ruff]
-line-length = 100
+line-length = 80
 target-version = "py311"
 # src/backend is the locusview package's actual root now (see the wheel packages= comment above)
 # — needed so ruff's import sorter still recognizes "locusview" as first-party, not third-party.

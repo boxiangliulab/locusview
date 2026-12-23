@@ -39,7 +39,9 @@ EQTL_POPS = (
     "/master/data_tables/population_assignments.tsv"
 )
 EPMC = "https://www.ebi.ac.uk/europepmc/webservices/rest/search"
-UA = "locusview-qtl-data-finder/1.0 (https://github.com/boxiangliulab/locusview)"
+UA = (
+    "locusview-qtl-data-finder/1.0 (https://github.com/boxiangliulab/locusview)"
+)
 
 CACHE = Path.home() / ".cache" / "locusview-qtl-finder"
 
@@ -91,8 +93,15 @@ class Dataset:
     release: str = ""
 
     def describe(self) -> str:
-        cond = "" if self.condition_label in ("naive", "", "NA") else f" [{self.condition_label}]"
-        return f"{self.study_label} · {self.tissue_label}{cond} · {self.quant_method}"
+        cond = (
+            ""
+            if self.condition_label in ("naive", "", "NA")
+            else f" [{self.condition_label}]"
+        )
+        return (
+            f"{self.study_label} · {self.tissue_label}{cond} · "
+            f"{self.quant_method}"
+        )
 
 
 def load_index(release: str = "r7", *, refresh: bool = False) -> list[Dataset]:
@@ -161,9 +170,9 @@ def search(
 
 # ── study-level population and the shared metadata store ─────────────────────
 
-# A study is labelled with one population only when that group clearly dominates;
-# otherwise it is ALL. GTEx is 705/838 European (0.84) and correctly comes out ALL,
-# while Alasoo_2018 at 83/84 (0.99) comes out EUR.
+# A study is labelled with one population only when that group clearly
+# dominates; otherwise it is ALL. GTEx is 705/838 European (0.84) and correctly
+# comes out ALL, while Alasoo_2018 at 83/84 (0.99) comes out EUR.
 POPULATION_DOMINANCE = 0.9
 
 
@@ -190,7 +199,9 @@ def load_populations(*, refresh: bool = False) -> dict[str, str]:
                 except ValueError:
                     counts[code] = 0.0
             best = max(counts, key=lambda c: counts[c])
-            out[study] = best if counts[best] / total >= POPULATION_DOMINANCE else "ALL"
+            out[study] = (
+                best if counts[best] / total >= POPULATION_DOMINANCE else "ALL"
+            )
     return out
 
 
@@ -199,7 +210,9 @@ def metadata_record(dataset: Dataset, found: Resolved, population: str) -> dict:
     single_cell = dataset.study_type == "single-cell"
     # The catalogue publishes expression and splicing phenotypes side by side;
     # which one a file holds is decided by quant_method, not by the study.
-    qtl_type = "sQTL" if dataset.quant_method in ("leafcutter", "txrev") else "eQTL"
+    qtl_type = (
+        "sQTL" if dataset.quant_method in ("leafcutter", "txrev") else "eQTL"
+    )
     return {
         "kind": "qtl",
         "key": f"{dataset.study_label}|{qtl_type}|{dataset.sample_group}",
@@ -223,7 +236,8 @@ def metadata_record(dataset: Dataset, found: Resolved, population: str) -> dict:
             "population_from": (
                 "population_assignments.tsv ancestry counts"
                 if population
-                else "NOT AVAILABLE — study absent from population_assignments.tsv, fill in by hand"
+                else "NOT AVAILABLE — study absent from "
+                "population_assignments.tsv, fill in by hand"
             ),
         },
     }
@@ -249,7 +263,8 @@ def save_metadata(path: Path, record: dict) -> str:
     else:
         rows.append(record)
     path.write_text(
-        "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8"
+        "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows),
+        encoding="utf-8",
     )
     return action
 
@@ -277,11 +292,15 @@ def resolve(study_id: str, dataset_id: str) -> Resolved:
     trees. Every URL returned here has been confirmed with a HEAD request.
     """
     for label, prefix in (("r7", ""), ("r8_beta", "r8_beta/")):
-        base = f"{EQTL_FTP}/{prefix}sumstats/{study_id}/{dataset_id}/{dataset_id}"
+        base = (
+            f"{EQTL_FTP}/{prefix}sumstats/{study_id}/{dataset_id}/{dataset_id}"
+        )
         if not _head_ok(f"{base}.all.tsv.gz"):
             continue
         susie = f"{EQTL_FTP}/{prefix}susie/{study_id}/{dataset_id}/{dataset_id}"
-        out = Resolved(dataset_id=dataset_id, tree=label, nominal=f"{base}.all.tsv.gz")
+        out = Resolved(
+            dataset_id=dataset_id, tree=label, nominal=f"{base}.all.tsv.gz"
+        )
         for attr, url in (
             ("nominal_index", f"{base}.all.tsv.gz.tbi"),
             ("permuted", f"{base}.permuted.tsv.gz"),
@@ -293,14 +312,17 @@ def resolve(study_id: str, dataset_id: str) -> Resolved:
         return out
     return Resolved(
         dataset_id=dataset_id,
-        note="listed in the metadata table but not published on the FTP site yet",
+        note="listed in the metadata table but not published on the FTP site "
+        "yet",
     )
 
 
 # ── downloading ───────────────────────────────────────────────────────────────
 
 
-def download(url: str, dest_dir: Path, *, expect_md5: str | None = None) -> Path:
+def download(
+    url: str, dest_dir: Path, *, expect_md5: str | None = None
+) -> Path:
     """Resumable download. Re-running skips files that are already complete."""
     dest_dir.mkdir(parents=True, exist_ok=True)
     dest = dest_dir / url.rsplit("/", 1)[-1]
@@ -324,7 +346,9 @@ def download(url: str, dest_dir: Path, *, expect_md5: str | None = None) -> Path
     if expect_md5:
         digest = hashlib.md5(dest.read_bytes()).hexdigest()
         if digest != expect_md5:
-            raise RuntimeError(f"md5 mismatch for {dest.name}: {digest} != {expect_md5}")
+            raise RuntimeError(
+                f"md5 mismatch for {dest.name}: {digest} != {expect_md5}"
+            )
     return dest
 
 
@@ -346,7 +370,9 @@ class Paper:
     urls: list[str]
 
     def citation(self) -> str:
-        return f"{self.authors.split(',')[0]} et al. ({self.year}) {self.journal}"
+        return (
+            f"{self.authors.split(',')[0]} et al. ({self.year}) {self.journal}"
+        )
 
 
 def _paper_from(raw: dict) -> Paper:
@@ -354,7 +380,10 @@ def _paper_from(raw: dict) -> Paper:
         aff.get("affiliation", "")
         for author in ((raw.get("authorList") or {}).get("author") or [])
         for aff in (
-            (author.get("authorAffiliationDetailsList") or {}).get("authorAffiliation") or []
+            (author.get("authorAffiliationDetailsList") or {}).get(
+                "authorAffiliation"
+            )
+            or []
         )
     )
     text = " ".join([raw.get("abstractText") or "", affiliations])
@@ -385,9 +414,16 @@ def papers(query: str, *, limit: int) -> list[Paper]:
     corresponding author's address — there is no dedicated contact field.
     """
     full = f"({query}) AND (QTL OR eQTL OR sQTL OR pQTL OR caQTL)"
-    args = {"query": full, "format": "json", "pageSize": limit, "resultType": "core"}
+    args = {
+        "query": full,
+        "format": "json",
+        "pageSize": limit,
+        "resultType": "core",
+    }
     data = _get_json(f"{EPMC}?{urllib.parse.urlencode(args)}")
-    return [_paper_from(r) for r in (data.get("resultList") or {}).get("result", [])]
+    return [
+        _paper_from(r) for r in (data.get("resultList") or {}).get("result", [])
+    ]
 
 
 # ── email drafting ────────────────────────────────────────────────────────────
@@ -439,7 +475,9 @@ def draft_email(
     sender: str,
     salutation: str,
 ) -> str:
-    subject = f"Request: {data_kind} from {citation} for the locusview QTL resource"
+    subject = (
+        f"Request: {data_kind} from {citation} for the locusview QTL resource"
+    )
     return TEMPLATE.format(
         to=to or "TODO — corresponding author address",
         subject=subject,
@@ -457,13 +495,29 @@ def draft_email(
 
 
 def cmd_search(args: argparse.Namespace) -> int:
-    hits = search(args.query, args.release, quant=args.quant, min_n=args.min_n, limit=args.top)
+    hits = search(
+        args.query,
+        args.release,
+        quant=args.quant,
+        min_n=args.min_n,
+        limit=args.top,
+    )
     if not hits:
-        print(f"nothing in the {args.release} index matched {args.query!r}", file=sys.stderr)
-        print("try `papers` to look for an unpublished-to-catalogue dataset", file=sys.stderr)
+        print(
+            f"nothing in the {args.release} index matched {args.query!r}",
+            file=sys.stderr,
+        )
+        print(
+            "try `papers` to look for an unpublished-to-catalogue dataset",
+            file=sys.stderr,
+        )
         return 1
     if args.json:
-        print(json.dumps([asdict(d) | {"score": round(s, 3)} for s, d in hits], indent=2))
+        print(
+            json.dumps(
+                [asdict(d) | {"score": round(s, 3)} for s, d in hits], indent=2
+            )
+        )
         return 0
     print(f"  {'dataset':<12} {'study':<10} {'N':>6}  {'quant':<6} description")
     for value, d in hits:
@@ -478,13 +532,18 @@ def cmd_resolve(args: argparse.Namespace) -> int:
     index = {d.dataset_id: d for d in load_index(args.release)}
     dataset = index.get(args.dataset_id)
     if dataset is None:
-        print(f"{args.dataset_id} is not in the {args.release} index", file=sys.stderr)
+        print(
+            f"{args.dataset_id} is not in the {args.release} index",
+            file=sys.stderr,
+        )
         return 1
     found = resolve(dataset.study_id, dataset.dataset_id)
     if args.json:
         print(json.dumps(asdict(dataset) | {"files": asdict(found)}, indent=2))
         return 0
-    print(f"{dataset.dataset_id}  {dataset.describe()}  (N={dataset.sample_size})")
+    print(
+        f"{dataset.dataset_id}  {dataset.describe()}  (N={dataset.sample_size})"
+    )
     if args.save_metadata:
         # Only 27 of the 42 r7 studies appear in population_assignments.tsv.
         # Leaving the rest blank makes the gap visible instead of asserting ALL.
@@ -498,14 +557,21 @@ def cmd_resolve(args: argparse.Namespace) -> int:
             )
         print(
             f"metadata {action} in {args.save_metadata}: {record['dataset']} · "
-            f"{record['qtl_type']} · {record['biocontext']} · {record['population']} · "
+            f"{record['qtl_type']} · {record['biocontext']} · "
+            f"{record['population']} · "
             f"N={record['sample_size']}"
         )
     if found.note:
         print(f"  {found.note}")
         return 1
     print(f"  tree: {found.tree}")
-    for label in ("nominal", "nominal_index", "permuted", "credible_sets", "lbf"):
+    for label in (
+        "nominal",
+        "nominal_index",
+        "permuted",
+        "credible_sets",
+        "lbf",
+    ):
         url = getattr(found, label)
         if url:
             print(f"  {label:<14} {url}")
@@ -516,7 +582,10 @@ def cmd_download(args: argparse.Namespace) -> int:
     index = {d.dataset_id: d for d in load_index(args.release)}
     dataset = index.get(args.dataset_id)
     if dataset is None:
-        print(f"{args.dataset_id} is not in the {args.release} index", file=sys.stderr)
+        print(
+            f"{args.dataset_id} is not in the {args.release} index",
+            file=sys.stderr,
+        )
         return 1
     found = resolve(dataset.study_id, dataset.dataset_id)
     if found.note:
@@ -543,7 +612,12 @@ def cmd_papers(args: argparse.Namespace) -> int:
         return 0
     for p in found:
         flags = ",".join(
-            f for f, on in (("open-access", p.is_open_access), ("has-data", p.has_data)) if on
+            f
+            for f, on in (
+                ("open-access", p.is_open_access),
+                ("has-data", p.has_data),
+            )
+            if on
         )
         print(f"\n{p.citation()}  [{flags or 'no data flags'}]")
         print(f"  {textwrap.shorten(p.title, 96, placeholder='…')}")
@@ -572,7 +646,10 @@ def cmd_draft(args: argparse.Namespace) -> int:
         args.out.parent.mkdir(parents=True, exist_ok=True)
         args.out.write_text(body, encoding="utf-8")
         print(f"draft written to {args.out}", file=sys.stderr)
-        print("REVIEW IT, then send it yourself — this tool does not send mail.", file=sys.stderr)
+        print(
+            "REVIEW IT, then send it yourself — this tool does not send mail.",
+            file=sys.stderr,
+        )
     else:
         print(body)
     return 0
@@ -580,17 +657,24 @@ def cmd_draft(args: argparse.Namespace) -> int:
 
 def main() -> int:
     ap = argparse.ArgumentParser(
-        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     def add_release(p: argparse.ArgumentParser) -> None:
-        p.add_argument("--release", default="r7", choices=["r7", "r8", "r8_beta"])
+        p.add_argument(
+            "--release", default="r7", choices=["r7", "r8", "r8_beta"]
+        )
 
     s = sub.add_parser("search", help="fuzzy-search the eQTL Catalogue index")
-    s.add_argument("query", help='tissue, cell type or condition, e.g. "pancreatic islet"')
+    s.add_argument(
+        "query", help='tissue, cell type or condition, e.g. "pancreatic islet"'
+    )
     s.add_argument("--top", type=int, default=15)
-    s.add_argument("--quant", help="ge, exon, tx, txrev, leafcutter, aptamer, microarray")
+    s.add_argument(
+        "--quant", help="ge, exon, tx, txrev, leafcutter, aptamer, microarray"
+    )
     s.add_argument("--min-n", type=int, default=0, help="minimum sample size")
     s.add_argument("--json", action="store_true")
     add_release(s)
@@ -602,7 +686,8 @@ def main() -> int:
     s.add_argument(
         "--save-metadata",
         type=Path,
-        help="upsert this dataset into a shared metadata store (JSONL) for sumstats-manifest",
+        help="upsert this dataset into a shared metadata store (JSONL) for "
+        "sumstats-manifest",
     )
     add_release(s)
     s.set_defaults(func=cmd_resolve)
@@ -610,7 +695,9 @@ def main() -> int:
     s = sub.add_parser("download", help="download a dataset's files")
     s.add_argument("dataset_id")
     s.add_argument("--out", type=Path, default=Path("data/qtl"))
-    s.add_argument("--all-files", action="store_true", help="also permuted + SuSiE outputs")
+    s.add_argument(
+        "--all-files", action="store_true", help="also permuted + SuSiE outputs"
+    )
     add_release(s)
     s.set_defaults(func=cmd_download)
 
@@ -620,19 +707,26 @@ def main() -> int:
     s.add_argument("--json", action="store_true")
     s.set_defaults(func=cmd_papers)
 
-    s = sub.add_parser("draft", help="write a data-request email (does NOT send)")
+    s = sub.add_parser(
+        "draft", help="write a data-request email (does NOT send)"
+    )
     s.add_argument("--to", default="", help="corresponding author address")
-    s.add_argument("--citation", required=True, help='e.g. "Smith et al. (2024) Nat Genet"')
+    s.add_argument(
+        "--citation", required=True, help='e.g. "Smith et al. (2024) Nat Genet"'
+    )
     s.add_argument("--title", required=True)
     s.add_argument("--reference", default="", help="DOI or PMID line")
     s.add_argument("--data-kind", default="QTL summary statistics")
     s.add_argument(
         "--reason",
-        default="We were unable to find these summary statistics in a public repository.",
+        default="We were unable to find these summary statistics in a public "
+        "repository.",
     )
     s.add_argument("--salutation", default="Dr.")
     s.add_argument("--sender", default="TODO — your name, title, affiliation")
-    s.add_argument("--out", type=Path, help="write the draft here instead of stdout")
+    s.add_argument(
+        "--out", type=Path, help="write the draft here instead of stdout"
+    )
     s.set_defaults(func=cmd_draft)
 
     args = ap.parse_args()

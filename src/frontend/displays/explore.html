@@ -1,0 +1,24 @@
+{% extends "layout.html" %}
+{% block title %}Explore multiple displays — LocusHub{% endblock %}
+{% block content %}
+{# The gallery (routers/explore.py): one tile per display in
+   locusview.explore.DISPLAYS. #}
+<div class="explore-page">
+  <h1>Explore multiple displays</h1>
+  <p class="muted lede">Explore more of the data: compare datasets, scan a GWAS,
+  or look up where a gene is expressed.</p>
+  <div class="ex-gallery">
+    {% for d in displays %}
+    <a class="ex-tile" href="/explore/{{ d.slug }}">
+      <div
+        class="ex-thumb">{% include "partials/_explore_thumb_" ~ d.slug ~
+          ".html" %}</div>
+      <div class="ex-tile-text">
+        <h2>{{ d.title }}</h2>
+        <p>{{ d.summary }}</p>
+      </div>
+    </a>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

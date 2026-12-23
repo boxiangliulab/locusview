@@ -1,4 +1,5 @@
-"""Tests for the constrained local-tool layer of qtl-data-agent and its four pipeline skills."""
+"""Tests for the constrained local-tool layer of qtl-data-agent and its four
+pipeline skills."""
 
 from __future__ import annotations
 
@@ -23,16 +24,38 @@ run_skill_script = agent.run_skill_script
 
 # The columns qtl-data-finder writes; the later stages append their own.
 REVIEW_COLUMNS = (
-    "record_id", "publication_title", "publication_url", "doi", "pmid", "first_author",
-    "authors", "year", "journal", "contact_email", "qtl_type", "qtl_context", "population",
-    "sample_size", "dataset_name", "download_url", "access_route", "direct_download",
-    "extraction_note", "evidence_source", "search_terms", "search_date",
+    "record_id",
+    "publication_title",
+    "publication_url",
+    "doi",
+    "pmid",
+    "first_author",
+    "authors",
+    "year",
+    "journal",
+    "contact_email",
+    "qtl_type",
+    "qtl_context",
+    "population",
+    "sample_size",
+    "dataset_name",
+    "download_url",
+    "access_route",
+    "direct_download",
+    "extraction_note",
+    "evidence_source",
+    "search_terms",
+    "search_date",
 )
 
 
-def write_table(path: Path, rows: list[dict[str, str]], columns: tuple[str, ...]) -> None:
+def write_table(
+    path: Path, rows: list[dict[str, str]], columns: tuple[str, ...]
+) -> None:
     with path.open("w", newline="", encoding="utf-8") as handle:
-        writer = csv.DictWriter(handle, fieldnames=list(columns), delimiter="\t")
+        writer = csv.DictWriter(
+            handle, fieldnames=list(columns), delimiter="\t"
+        )
         writer.writeheader()
         for row in rows:
             writer.writerow({column: row.get(column, "") for column in columns})
@@ -45,7 +68,11 @@ def read_rows(path: Path) -> list[dict[str, str]]:
 
 def review_row(**values: str) -> dict[str, str]:
     row = dict.fromkeys(REVIEW_COLUMNS, "")
-    row.update(access_route="unknown", direct_download="unknown", search_date="2026-09-01")
+    row.update(
+        access_route="unknown",
+        direct_download="unknown",
+        search_date="2026-09-01",
+    )
     row.update(values)
     return row
 
@@ -69,12 +96,18 @@ def test_reads_selected_skill() -> None:
 
 def test_rejects_script_path_escape() -> None:
     with pytest.raises(ValueError, match="inside the selected skill"):
-        run_skill_script(discover_skills(), "qtl-data-finder", "../../agent.py", [])
+        run_skill_script(
+            discover_skills(), "qtl-data-finder", "../../agent.py", []
+        )
 
 
 def test_runs_only_bundled_python_script() -> None:
     result = run_skill_script(
-        discover_skills(), "qtl-data-finder", "find_qtl.py", ["--help"], timeout=10
+        discover_skills(),
+        "qtl-data-finder",
+        "find_qtl.py",
+        ["--help"],
+        timeout=10,
     )
     assert result["exit_code"] == 0
     assert "review" in result["stdout"]
@@ -85,7 +118,9 @@ def test_default_skills_directory_is_inside_qtl_data_agent() -> None:
     assert SKILLS_DIR.parent.name == "qtl-data-agent"
 
 
-def test_agent_instructions_include_the_complete_qtl_pipeline_objective() -> None:
+def test_agent_instructions_include_the_complete_qtl_pipeline_objective() -> (
+    None
+):
     instructions = agent._instructions(discover_skills())
     assert "broadest practical, evidence-backed inventory" in instructions
     assert "qtlliteraturereview" in instructions
@@ -94,9 +129,15 @@ def test_agent_instructions_include_the_complete_qtl_pipeline_objective() -> Non
     assert "sending mail" in instructions
 
 
-def test_finder_update_records_extracted_fields_and_rejects_bad_values(tmp_path: Path) -> None:
+def test_finder_update_records_extracted_fields_and_rejects_bad_values(
+    tmp_path: Path,
+) -> None:
     table = tmp_path / "qtlliteraturereview-2026-09-01.tsv"
-    write_table(table, [review_row(record_id="1", publication_title="OneK1K")], REVIEW_COLUMNS)
+    write_table(
+        table,
+        [review_row(record_id="1", publication_title="OneK1K")],
+        REVIEW_COLUMNS,
+    )
     skills = discover_skills()
 
     accepted = run_skill_script(
@@ -104,13 +145,21 @@ def test_finder_update_records_extracted_fields_and_rejects_bad_values(tmp_path:
         "qtl-data-finder",
         "find_qtl.py",
         [
-            "update", str(table), "1",
-            "--set", "dataset_name=OneK1K",
-            "--set", "qtl_context=PBMC_CD4_naive",
-            "--set", "sample_size=982",
-            "--set", "download_url=https://data.example/cd4.tsv.gz",
-            "--set", "access_route=direct",
-            "--set", "direct_download=yes",
+            "update",
+            str(table),
+            "1",
+            "--set",
+            "dataset_name=OneK1K",
+            "--set",
+            "qtl_context=PBMC_CD4_naive",
+            "--set",
+            "sample_size=982",
+            "--set",
+            "download_url=https://data.example/cd4.tsv.gz",
+            "--set",
+            "access_route=direct",
+            "--set",
+            "direct_download=yes",
         ],
         timeout=10,
     )
@@ -138,7 +187,9 @@ def test_finder_update_records_extracted_fields_and_rejects_bad_values(tmp_path:
         assert message in rejected["stderr"], assignment
 
 
-def test_verifier_keeps_the_earliest_paper_but_not_distinct_contexts(tmp_path: Path) -> None:
+def test_verifier_keeps_the_earliest_paper_but_not_distinct_contexts(
+    tmp_path: Path,
+) -> None:
     table = tmp_path / "review.tsv"
     output = tmp_path / "review.dedup.tsv"
     report = tmp_path / "review.duplicates.tsv"
@@ -146,19 +197,37 @@ def test_verifier_keeps_the_earliest_paper_but_not_distinct_contexts(tmp_path: P
         table,
         [
             review_row(
-                record_id="1", publication_title="OneK1K resource", year="2021", pmid="1002",
-                dataset_name="OneK1K", qtl_type="eQTL", qtl_context="CD4_naive",
-                sample_size="982", download_url="https://data.example/cd4.tsv.gz",
-                access_route="direct", direct_download="yes",
+                record_id="1",
+                publication_title="OneK1K resource",
+                year="2021",
+                pmid="1002",
+                dataset_name="OneK1K",
+                qtl_type="eQTL",
+                qtl_context="CD4_naive",
+                sample_size="982",
+                download_url="https://data.example/cd4.tsv.gz",
+                access_route="direct",
+                direct_download="yes",
             ),
             review_row(
-                record_id="2", publication_title="OneK1K first release", year="2019", pmid="1001",
-                dataset_name="OneK1K", qtl_type="eQTL", qtl_context="CD4_naive",
+                record_id="2",
+                publication_title="OneK1K first release",
+                year="2019",
+                pmid="1001",
+                dataset_name="OneK1K",
+                qtl_type="eQTL",
+                qtl_context="CD4_naive",
                 sample_size="982",
             ),
             review_row(
-                record_id="3", publication_title="GTEx v10", year="2024", pmid="2001",
-                dataset_name="GTEx_v10", qtl_type="eQTL", qtl_context="Lung", sample_size="838",
+                record_id="3",
+                publication_title="GTEx v10",
+                year="2024",
+                pmid="2001",
+                dataset_name="GTEx_v10",
+                qtl_type="eQTL",
+                qtl_context="Lung",
+                sample_size="838",
             ),
         ],
         REVIEW_COLUMNS,
@@ -179,7 +248,8 @@ def test_verifier_keeps_the_earliest_paper_but_not_distinct_contexts(tmp_path: P
     assert rows["2"]["verify_status"] == "unresolved"
     assert rows["1"]["verify_status"] == "duplicate"
     assert rows["1"]["duplicate_of"] == "2"
-    # A blank on the kept row is filled from the duplicate, and the fill is explained.
+    # A blank on the kept row is filled from the duplicate, and the fill is
+    # explained.
     assert rows["2"]["download_url"] == "https://data.example/cd4.tsv.gz"
     assert "filled from duplicate record 1" in rows["2"]["verifier_note"]
     # A different dataset is never merged in.
@@ -187,29 +257,52 @@ def test_verifier_keeps_the_earliest_paper_but_not_distinct_contexts(tmp_path: P
     assert "url:data.example/cd4.tsv.gz" in report.read_text(encoding="utf-8")
 
 
-def test_verifier_validate_requires_a_decision_and_writes_the_ready_rows(tmp_path: Path) -> None:
+def test_verifier_validate_requires_a_decision_and_writes_the_ready_rows(
+    tmp_path: Path,
+) -> None:
     table = tmp_path / "reviewed.tsv"
     ready = tmp_path / "ready.tsv"
     columns = (
         *REVIEW_COLUMNS,
-        "verify_status", "duplicate_of", "url_status", "url_http_code", "url_content_type",
-        "url_bytes", "access_action", "verified_date", "verifier_note",
+        "verify_status",
+        "duplicate_of",
+        "url_status",
+        "url_http_code",
+        "url_content_type",
+        "url_bytes",
+        "access_action",
+        "verified_date",
+        "verifier_note",
     )
     rows = [
         review_row(
-            record_id="1", publication_title="Direct eQTL", year="2020", qtl_type="eQTL",
-            qtl_context="Whole_Blood", sample_size="500",
-            download_url="https://data.example/wb.tsv.gz", access_route="direct",
+            record_id="1",
+            publication_title="Direct eQTL",
+            year="2020",
+            qtl_type="eQTL",
+            qtl_context="Whole_Blood",
+            sample_size="500",
+            download_url="https://data.example/wb.tsv.gz",
+            access_route="direct",
             direct_download="yes",
         ),
         review_row(
-            record_id="2", publication_title="On request", year="2021", qtl_type="pQTL",
-            qtl_context="islet", sample_size="120", access_route="request",
-            direct_download="no", contact_email="author@example.edu",
+            record_id="2",
+            publication_title="On request",
+            year="2021",
+            qtl_type="pQTL",
+            qtl_context="islet",
+            sample_size="120",
+            access_route="request",
+            direct_download="no",
+            contact_email="author@example.edu",
         ),
     ]
     rows[0].update(
-        verify_status="verified", url_status="ok", url_http_code="200", access_action="none",
+        verify_status="verified",
+        url_status="ok",
+        url_http_code="200",
+        access_action="none",
         verified_date="2026-09-01",
     )
     rows[1].update(verify_status="unresolved", verified_date="2026-09-01")
@@ -217,7 +310,11 @@ def test_verifier_validate_requires_a_decision_and_writes_the_ready_rows(tmp_pat
     skills = discover_skills()
 
     unfinished = run_skill_script(
-        skills, "qtl-record-verifier", "verify_qtl.py", ["validate", str(table)], timeout=10
+        skills,
+        "qtl-record-verifier",
+        "verify_qtl.py",
+        ["validate", str(table)],
+        timeout=10,
     )
     assert unfinished["exit_code"] == 1
     assert "still unresolved" in unfinished["stderr"]
@@ -225,7 +322,8 @@ def test_verifier_validate_requires_a_decision_and_writes_the_ready_rows(tmp_pat
     rows[1].update(
         verify_status="needs-request",
         access_action="email-author",
-        verifier_note="Data availability: pQTL statistics available from the authors on request.",
+        verifier_note="Data availability: pQTL statistics available from the "
+        "authors on request.",
     )
     write_table(table, rows, columns)
     finished = run_skill_script(
@@ -240,29 +338,50 @@ def test_verifier_validate_requires_a_decision_and_writes_the_ready_rows(tmp_pat
     assert [row["record_id"] for row in read_rows(ready)] == ["1"]
 
 
-def test_verifier_keeps_public_bucket_out_of_request_and_download_queues(tmp_path: Path) -> None:
+def test_verifier_keeps_public_bucket_out_of_request_and_download_queues(
+    tmp_path: Path,
+) -> None:
     table = tmp_path / "reviewed.tsv"
     ready = tmp_path / "ready.tsv"
     columns = (
         *REVIEW_COLUMNS,
-        "verify_status", "duplicate_of", "url_status", "url_http_code", "url_content_type",
-        "url_bytes", "access_action", "verified_date", "verifier_note",
+        "verify_status",
+        "duplicate_of",
+        "url_status",
+        "url_http_code",
+        "url_content_type",
+        "url_bytes",
+        "access_action",
+        "verified_date",
+        "verifier_note",
     )
     row = review_row(
-        record_id="1973", publication_title="Public pQTL bucket", year="2026",
-        qtl_type="pQTL", qtl_context="plasma", population="SAS", sample_size="1413",
-        download_url="https://example.org/public-bucket/", access_route="portal",
+        record_id="1973",
+        publication_title="Public pQTL bucket",
+        year="2026",
+        qtl_type="pQTL",
+        qtl_context="plasma",
+        population="SAS",
+        sample_size="1413",
+        download_url="https://example.org/public-bucket/",
+        access_route="portal",
         direct_download="no",
     )
     row.update(
-        verify_status="public-access", access_action="open-record", url_status="ok",
-        verified_date="2026-09-07", verifier_note="Anonymous public bucket; no application.",
+        verify_status="public-access",
+        access_action="open-record",
+        url_status="ok",
+        verified_date="2026-09-07",
+        verifier_note="Anonymous public bucket; no application.",
     )
     write_table(table, [row], columns)
 
     result = run_skill_script(
-        discover_skills(), "qtl-record-verifier", "verify_qtl.py",
-        ["validate", str(table), "--ready-out", str(ready)], timeout=10,
+        discover_skills(),
+        "qtl-record-verifier",
+        "verify_qtl.py",
+        ["validate", str(table), "--ready-out", str(ready)],
+        timeout=10,
     )
 
     assert result["exit_code"] == 0
@@ -270,53 +389,96 @@ def test_verifier_keeps_public_bucket_out_of_request_and_download_queues(tmp_pat
     assert read_rows(ready) == []
 
 
-def test_verifier_accepts_documented_public_bucket_that_is_actually_blocked(tmp_path: Path) -> None:
+def test_verifier_accepts_documented_public_bucket_that_is_actually_blocked(
+    tmp_path: Path,
+) -> None:
     table = tmp_path / "reviewed.tsv"
     columns = (
         *REVIEW_COLUMNS,
-        "verify_status", "duplicate_of", "url_status", "url_http_code", "url_content_type",
-        "url_bytes", "access_action", "verified_date", "verifier_note",
+        "verify_status",
+        "duplicate_of",
+        "url_status",
+        "url_http_code",
+        "url_content_type",
+        "url_bytes",
+        "access_action",
+        "verified_date",
+        "verifier_note",
     )
     row = review_row(
-        record_id="1973", publication_title="Blocked pQTL bucket", year="2026",
-        qtl_type="pQTL", qtl_context="plasma", sample_size="1413",
-        download_url="https://example.org/public-bucket/", access_route="blocked",
-        direct_download="no", contact_email="maintainer@example.org",
+        record_id="1973",
+        publication_title="Blocked pQTL bucket",
+        year="2026",
+        qtl_type="pQTL",
+        qtl_context="plasma",
+        sample_size="1413",
+        download_url="https://example.org/public-bucket/",
+        access_route="blocked",
+        direct_download="no",
+        contact_email="maintainer@example.org",
     )
     row.update(
-        verify_status="needs-request", access_action="repair-access", url_status="dead",
-        url_http_code="403-vpcServiceControls", verified_date="2026-09-07",
-        verifier_note="README says public; actual object read is policy-blocked.",
+        verify_status="needs-request",
+        access_action="repair-access",
+        url_status="dead",
+        url_http_code="403-vpcServiceControls",
+        verified_date="2026-09-07",
+        verifier_note="README says public; actual object read is "
+        "policy-blocked.",
     )
     write_table(table, [row], columns)
 
     result = run_skill_script(
-        discover_skills(), "qtl-record-verifier", "verify_qtl.py",
-        ["validate", str(table)], timeout=10,
+        discover_skills(),
+        "qtl-record-verifier",
+        "verify_qtl.py",
+        ["validate", str(table)],
+        timeout=10,
     )
 
     assert result["exit_code"] == 0
 
 
-def test_download_qtl_fetches_nothing_the_verifier_did_not_clear(tmp_path: Path) -> None:
+def test_download_qtl_fetches_nothing_the_verifier_did_not_clear(
+    tmp_path: Path,
+) -> None:
     table = tmp_path / "reviewed.tsv"
     columns = (
         *REVIEW_COLUMNS,
-        "verify_status", "duplicate_of", "url_status", "url_http_code", "url_content_type",
-        "url_bytes", "access_action", "verified_date", "verifier_note",
+        "verify_status",
+        "duplicate_of",
+        "url_status",
+        "url_http_code",
+        "url_content_type",
+        "url_bytes",
+        "access_action",
+        "verified_date",
+        "verifier_note",
     )
     rows = [
         review_row(
-            record_id="1", publication_title="Portal only", access_route="portal",
-            direct_download="no", download_url="https://portal.example/browse",
+            record_id="1",
+            publication_title="Portal only",
+            access_route="portal",
+            direct_download="no",
+            download_url="https://portal.example/browse",
         ),
         review_row(
-            record_id="2", publication_title="Unchecked URL", access_route="direct",
-            direct_download="yes", download_url="https://data.example/x.tsv.gz",
+            record_id="2",
+            publication_title="Unchecked URL",
+            access_route="direct",
+            direct_download="yes",
+            download_url="https://data.example/x.tsv.gz",
         ),
     ]
-    rows[0].update(verify_status="needs-request", access_action="export-portal", url_status="ok")
-    rows[1].update(verify_status="verified", access_action="none", url_status="not-checked")
+    rows[0].update(
+        verify_status="needs-request",
+        access_action="export-portal",
+        url_status="ok",
+    )
+    rows[1].update(
+        verify_status="verified", access_action="none", url_status="not-checked"
+    )
     write_table(table, rows, columns)
 
     result = run_skill_script(
@@ -331,7 +493,9 @@ def test_download_qtl_fetches_nothing_the_verifier_did_not_clear(tmp_path: Path)
     assert "'downloaded': 0" not in result["stdout"]
     assert "'skipped': 2" in result["stdout"]
     assert not (tmp_path / "data").exists()
-    skipped = {row["record_id"]: row["download_error"] for row in read_rows(table)}
+    skipped = {
+        row["record_id"]: row["download_error"] for row in read_rows(table)
+    }
     assert "not verified" in skipped["1"]
     assert "confirmed to resolve" in skipped["2"]
 
@@ -351,7 +515,11 @@ def test_fill_table_records_the_layout_and_flags_a_missing_required_column(
     table = tmp_path / "downloaded.tsv"
     columns = (
         *REVIEW_COLUMNS,
-        "verify_status", "download_status", "local_path", "file_bytes", "download_date",
+        "verify_status",
+        "download_status",
+        "local_path",
+        "file_bytes",
+        "download_date",
         "download_error",
     )
     rows = [
@@ -359,8 +527,16 @@ def test_fill_table_records_the_layout_and_flags_a_missing_required_column(
         review_row(record_id="2", publication_title="No beta"),
         review_row(record_id="3", publication_title="Never downloaded"),
     ]
-    rows[0].update(verify_status="verified", download_status="downloaded", local_path=str(usable))
-    rows[1].update(verify_status="verified", download_status="downloaded", local_path=str(unusable))
+    rows[0].update(
+        verify_status="verified",
+        download_status="downloaded",
+        local_path=str(usable),
+    )
+    rows[1].update(
+        verify_status="verified",
+        download_status="downloaded",
+        local_path=str(unusable),
+    )
     rows[2].update(verify_status="needs-request", download_status="skipped")
     write_table(table, rows, columns)
 

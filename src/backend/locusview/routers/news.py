@@ -11,7 +11,8 @@ from locusview.templating import render as _render
 
 
 def router(_repo: QtlRepository) -> APIRouter:
-    """``_repo`` is unused (News is static content) but kept for a uniform factory signature."""
+    """``_repo`` is unused (News is static content) but kept for a uniform
+    factory signature."""
     router = APIRouter()
 
     @router.get("/news", response_class=HTMLResponse)

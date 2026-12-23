@@ -1,5 +1,6 @@
-"""Tutorial page: a short guide, how to request data from the Search data JSON API
-(``routers/search_data.py``), plus live, row-level QTL and GWAS dataset catalogs."""
+"""Tutorial page: a short guide, how to request data from the Search data JSON
+API (``routers/search_data.py``), plus live, row-level QTL and GWAS dataset
+catalogs."""
 
 from __future__ import annotations
 
@@ -12,12 +13,14 @@ from locusview.templating import render as _render
 
 
 def router(repo: QtlRepository) -> APIRouter:
-    """Build the Tutorial page from the repository's current ready dataset catalogs."""
+    """Build the Tutorial page from the repository's current ready dataset
+    catalogs."""
     router = APIRouter()
 
     @router.get("/tutorial", response_class=HTMLResponse)
     def tutorial() -> HTMLResponse:
-        """Show usage guidance and the concrete GWAS/QTL datasets available to query."""
+        """Show usage guidance and the concrete GWAS/QTL datasets available to
+        query."""
         qtl_rows = []
         for entry in repo.datasets():
             dataset, qtl_type, population = entry.catalog_parts
@@ -28,11 +31,18 @@ def router(repo: QtlRepository) -> APIRouter:
                     "source_project_id": entry.source_project_id or "",
                     "qtl_type": qtl_type,
                     "population": population,
-                    # datasets() already applies level 2 when present, otherwise level 1.
+                    # datasets() already applies level 2 when present, otherwise
+                    # level 1.
                     "context": entry.tissue,
                 }
             )
-        qtl_rows.sort(key=lambda r: (str(r["dataset"]), str(r["qtl_type"]), str(r["context"])))
+        qtl_rows.sort(
+            key=lambda r: (
+                str(r["dataset"]),
+                str(r["qtl_type"]),
+                str(r["context"]),
+            )
+        )
 
         gwas_rows = [
             {

@@ -6,9 +6,9 @@ import pytest
 
 from locusview.config import PostgresSettings, Settings, get_pg_settings
 
-# Legacy MySQL DatabaseSettings tests — commented out with config.py's DatabaseSettings /
-# get_db_settings (superseded 2026-08 by PostgresSettings / get_pg_settings, below). See
-# docs/process/status.md's "Scope note".
+# Legacy MySQL DatabaseSettings tests — commented out with config.py's
+# DatabaseSettings / get_db_settings (superseded 2026-08 by PostgresSettings /
+# get_pg_settings, below). See docs/process/status.md's "Scope note".
 #
 # from locusview.config import DatabaseSettings, get_db_settings
 #
@@ -42,7 +42,11 @@ def test_env_override(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_pg_settings_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
-    for k in ("LOCUSCOMPARE2_PG_HOST", "LOCUSCOMPARE2_PG_USER", "LOCUSCOMPARE2_PG_NAME"):
+    for k in (
+        "LOCUSCOMPARE2_PG_HOST",
+        "LOCUSCOMPARE2_PG_USER",
+        "LOCUSCOMPARE2_PG_NAME",
+    ):
         monkeypatch.delenv(k, raising=False)
     s = PostgresSettings(_env_file=None)
     assert s.name == "locuscompare2"

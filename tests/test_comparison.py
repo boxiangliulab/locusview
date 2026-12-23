@@ -21,7 +21,8 @@ def test_parse_dataset_keys_ignores_unknown_kinds_and_bad_ids() -> None:
 
 
 class _TimingOutRepository(FakeQtlRepository):
-    """Simulates the real DB's missing-index perf gap (see RepositoryTimeoutError)."""
+    """Simulates the real DB's missing-index perf gap (see
+    RepositoryTimeoutError)."""
 
     def associations_in_region(
         self, chrom: str, start: int, end: int, dataset_id: int
@@ -41,13 +42,25 @@ def _client() -> TestClient:
             Dataset(2, "Liver", "GTEx_v10-eQTL-ALL"),
         ],
         associations=[
-            EqtlAssociation(1, 141510, None, 17, 7_670_000, 1e-9, 0.5, 0.05),  # significant
-            EqtlAssociation(2, 141510, None, 17, 7_670_000, 0.02, 0.1, 0.05),  # not significant
-            EqtlAssociation(2, 141510, None, 17, 7_680_000, 1e-10, 0.5, 0.05),  # other position
+            EqtlAssociation(
+                1, 141510, None, 17, 7_670_000, 1e-9, 0.5, 0.05
+            ),  # significant
+            EqtlAssociation(
+                2, 141510, None, 17, 7_670_000, 0.02, 0.1, 0.05
+            ),  # not significant
+            EqtlAssociation(
+                2, 141510, None, 17, 7_680_000, 1e-10, 0.5, 0.05
+            ),  # other position
         ],
-        gwas_datasets=[GwasDataset(1, "Basophil_count", "EUR", "GWAS Catalog", "GCST90002379")],
+        gwas_datasets=[
+            GwasDataset(
+                1, "Basophil_count", "EUR", "GWAS Catalog", "GCST90002379"
+            )
+        ],
         gwas_associations=[
-            GwasAssociation(1, 17, 7_670_000, 5e-12, 0.2, 0.03),  # strongest overall
+            GwasAssociation(
+                1, 17, 7_670_000, 5e-12, 0.2, 0.03
+            ),  # strongest overall
         ],
     )
     return TestClient(create_app(repository=repo))
@@ -56,7 +69,11 @@ def _client() -> TestClient:
 def test_variant_stats_by_position_compares_across_qtl_and_gwas() -> None:
     response = _client().get(
         "/browser/partials/variant-stats",
-        params={"chrom": "17", "position": 7_670_000, "datasets": "qtl:1,qtl:2,gwas:1"},
+        params={
+            "chrom": "17",
+            "position": 7_670_000,
+            "datasets": "qtl:1,qtl:2,gwas:1",
+        },
     )
     assert response.status_code == 200
     html = response.text
@@ -71,7 +88,9 @@ def test_variant_stats_by_position_compares_across_qtl_and_gwas() -> None:
 def test_variant_stats_qtl_uses_context_project_and_actual_type() -> None:
     repo = FakeQtlRepository(
         datasets=[Dataset(1, "Blood", "eQTL-Catalogue-sQTL-EUR", "INTERVAL")],
-        associations=[EqtlAssociation(1, 141510, None, 17, 7_670_000, 1e-8, 0.1, 0.05)],
+        associations=[
+            EqtlAssociation(1, 141510, None, 17, 7_670_000, 1e-8, 0.1, 0.05)
+        ],
     )
     html = (
         TestClient(create_app(repository=repo))
@@ -91,7 +110,11 @@ def test_variant_stats_only_shows_requested_columns() -> None:
         _client()
         .get(
             "/browser/partials/variant-stats",
-            params={"chrom": "17", "position": 7_670_000, "datasets": "qtl:1,qtl:2"},
+            params={
+                "chrom": "17",
+                "position": 7_670_000,
+                "datasets": "qtl:1,qtl:2",
+            },
         )
         .text
     )
@@ -120,8 +143,11 @@ def test_variant_stats_no_datasets_selected_is_400() -> None:
 
 
 def test_variant_stats_missing_locator_is_422() -> None:
-    """``chrom``/``position`` are required — the only caller (click-to-pin) always has them."""
-    response = _client().get("/browser/partials/variant-stats", params={"datasets": "qtl:1"})
+    """``chrom``/``position`` are required — the only caller (click-to-pin)
+    always has them."""
+    response = _client().get(
+        "/browser/partials/variant-stats", params={"datasets": "qtl:1"}
+    )
     assert response.status_code == 422
 
 
@@ -137,7 +163,11 @@ def test_variant_stats_no_hits_at_position() -> None:
 def test_variant_stats_unknown_dataset_id_is_skipped() -> None:
     response = _client().get(
         "/browser/partials/variant-stats",
-        params={"chrom": "17", "position": 7_670_000, "datasets": "qtl:999,qtl:1"},
+        params={
+            "chrom": "17",
+            "position": 7_670_000,
+            "datasets": "qtl:999,qtl:1",
+        },
     )
     html = response.text
     assert "Whole_Blood" in html
@@ -147,7 +177,9 @@ def test_variant_stats_unknown_dataset_id_is_skipped() -> None:
 
 
 def test_variant_stats_position_lookup_timeout_is_503() -> None:
-    repo = _TimingOutRepository(datasets=[Dataset(1, "Whole_Blood", "GTEx_v10-eQTL-ALL")])
+    repo = _TimingOutRepository(
+        datasets=[Dataset(1, "Whole_Blood", "GTEx_v10-eQTL-ALL")]
+    )
     response = TestClient(create_app(repository=repo)).get(
         "/browser/partials/variant-stats",
         params={"chrom": "17", "position": 1, "datasets": "qtl:1"},

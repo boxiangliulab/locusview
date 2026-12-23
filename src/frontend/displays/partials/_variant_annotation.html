@@ -1,0 +1,101 @@
+{# A variant's annotation, one block per allele pair at the position
+   (locusview.annotation.at_position): its gene, region (with tags for pLoF, a
+   regulatory feature, ClinVar P/LP), every Ensembl 105 consequence, and gnomAD
+   v4.1 genomes frequencies (overall and per genetic ancestry group) and in
+   silico scores, each row with its source (locusview.annotation.SOURCES).
+   Context: annotations, sources. #}
+{% set GROUPS = [("afr", "African"), ("amr", "Admixed American"),
+  ("asj", "Ashkenazi Jewish"), ("eas", "East Asian"), ("fin", "Finnish"),
+  ("mid", "Middle Eastern"), ("nfe", "Non-Finnish European"),
+  ("sas", "South Asian"), ("ami", "Amish"), ("remaining", "Remaining")] %}
+{% macro src() %}<dd class="sd-annot-src">{% for k in varargs %}{{
+  sources[k] }}{{ "; " if not loop.last }}{% endfor %}</dd>{% endmacro %}
+{% macro af(x) %}{% if x is none %}–{% elif x == 0 %}0{% elif x >= 0.001
+  %}{{ "%.3f" | format(x) }}{% else %}{{ "%.1e" | format(x) }}{% endif %}{%
+  endmacro %}
+{% if annotations %}
+<section class="card sd-annot" aria-label="Variant annotation">
+  <h3>Variant annotation</h3>
+  {% for a in annotations %}
+  <div class="sd-annot-allele">
+    <div class="sd-annot-name mono">{{ a.ref }}&gt;{{ a.alt }}</div>
+    <dl class="sd-annot-grid">
+      <dt>Gene</dt>
+      <dd>{% if a.gene %}{% if a.gene.relation == "in" %}{{
+        a.gene.symbols | join(", ") }}{% if a.gene.type != "protein_coding"
+        %} <span class="muted">{{ a.gene.type | replace("_", " ") }}</span>{%
+        endif %}{% else %}none here; nearest protein-coding gene {{
+        a.gene.symbols | join(", ") }}, {{ "{:,}".format(a.gene.distance) }} bp
+        away{% endif %}{% else %}–{% endif %}</dd>
+      {{ src("gene") }}
+      {% if a.gene and a.gene.constraint %}
+      {% set c = a.gene.constraint %}
+      <dt>Gene constraint</dt>
+      <dd>pLI {{ "%.2f" | format(c.pli) if c.pli is not none else "–" }};
+        LOEUF {{ "%.2f" | format(c.loeuf) if c.loeuf is not none else "–" }}
+        <span class="muted">(pLI 0.9 and above, or LOEUF below 0.6:
+          intolerant of loss of function)</span></dd>
+      {{ src("constraint") }}
+      {% endif %}
+      <dt>Region</dt>
+      <dd>{% if a.region %}<strong>{{ a.region }}</strong>{% if a.region_detail
+        %} ({{ a.region_detail }}){% endif %}{% if a.lof %} <span
+          class="ex-tag {{ 'ex-tag-lof' if a.lof == 'HC' else 'ex-tag-lc' }}"
+          title="LOFTEE {{ 'high' if a.lof == 'HC' else 'low' }} confidence">{{
+          "pLoF" if a.lof == "HC" else "pLoF (LC)" }}</span>{% endif %}{% for e
+        in a.elements if e != a.region_detail %} <span class="ex-tag
+          ex-tag-reg" title="{{ sources.elements }}">{{ e }}</span>{% endfor
+        %}{% else %}–{% endif %}</dd>
+      {{ src("region") }}
+      {% if a.consequences %}
+      <dt>Consequences</dt>
+      <dd class="muted">{{ a.consequences | replace(",", ", ") }} ({{ a.impact
+        }} impact)</dd>
+      {{ src("consequences") }}
+      {% endif %}
+      {% if a.lof %}
+      <dt>pLoF</dt>
+      <dd>LOFTEE {{ a.lof }}{% if a.lof_genes %} in {{ a.lof_genes }}{% endif
+        %}; MANE Select: {{ a.lof_mane or "no call" }}{% if a.lof_filter %};
+        filter {{ a.lof_filter }}{% endif %}{% if a.lof_flags %}; flags {{
+        a.lof_flags }}{% endif %}</dd>
+      {{ src("lof") }}
+      {% endif %}
+      {% if a.clinvar %}
+      <dt>ClinVar</dt>
+      <dd>{{ a.clinvar | replace(",", ", ") }}</dd>
+      {{ src("clinvar") }}
+      {% endif %}
+      <dt>gnomAD AF</dt>
+      <dd>{% if a.in_gnomad %}<strong>{{ af(a.gnomad_af) }}</strong>{% if
+        a.gnomad_filter != "PASS" %} <span class="muted">(FILTER {{
+          a.gnomad_filter }}: not passing gnomAD's quality filters)</span>{%
+        endif %}{% if a.gnomad_grpmax %} <span class="muted">highest in {{
+          a.gnomad_grpmax }} ({{ af(a.gnomad_af_grpmax) }})</span>{% endif %}{%
+        else %}<span class="muted">not in gnomAD v4.1 genomes</span>{% endif
+        %}</dd>
+      {{ src("gnomad_af") }}
+      {% if a.gnomad_af_groups %}
+      <dt>By ancestry</dt>
+      <dd><table class="sd-annot-groups"><tr>{% for key, name in GROUPS
+        %}<th title="{{ name }}">{{ key }}</th>{% endfor %}</tr><tr>{% for key,
+        name in GROUPS %}<td>{{ af(a.gnomad_af_groups.get(key)) }}</td>{% endfor
+        %}</tr></table></dd>
+      {{ src("gnomad_af") }}
+      {% endif %}
+      {% if a.in_gnomad %}
+      <dt>Scores</dt>
+      <dd>CADD {{ "%.1f" | format(a.cadd_phred) if a.cadd_phred is not none
+        else "–" }}; SpliceAI {{ "%.2f" | format(a.spliceai_ds_max) if
+        a.spliceai_ds_max is not none else "–" }}; Pangolin {{ "%.2f" |
+        format(a.pangolin_largest_ds) if a.pangolin_largest_ds is not none
+        else "–" }}{% if a.revel_max is not none %}; REVEL {{ "%.3f" |
+        format(a.revel_max) }}{% endif %}</dd>
+      <dd class="sd-annot-src">CADD v1.6, SpliceAI v1.3, Pangolin, REVEL v1.3,
+        as gnomAD v4.1 ships them</dd>
+      {% endif %}
+    </dl>
+  </div>
+  {% endfor %}
+</section>
+{% endif %}

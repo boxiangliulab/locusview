@@ -6,28 +6,44 @@
   <title>{% block title %}LocusHub{% endblock %}</title>
   <link rel="stylesheet" href="{{ asset('css/base.css') }}" />
   <!-- HTMX: lets us add interactivity without a JS build chain (ADR-0002). -->
-  <script src="https://unpkg.com/htmx.org@2.0.3" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/htmx.org@2.0.3"
+    crossorigin="anonymous"></script>
   {% block head %}{% endblock %}
 </head>
 <body>
   <header class="site-header">
     <a class="brand" href="/" aria-label="LocusHub home">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
-        <circle cx="12" cy="12" r="9.5" stroke="currentColor" stroke-width="1.5"></circle>
+        <circle cx="12" cy="12" r="9.5" stroke="currentColor"
+          stroke-width="1.5"></circle>
         <circle cx="12" cy="12" r="2.5" fill="currentColor"></circle>
-        <line x1="12" y1="2.5" x2="12" y2="7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></line>
-        <line x1="12" y1="17" x2="12" y2="21.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></line>
-        <line x1="2.5" y1="12" x2="7" y2="12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></line>
-        <line x1="17" y1="12" x2="21.5" y2="12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></line>
+        <line x1="12" y1="2.5" x2="12" y2="7" stroke="currentColor"
+          stroke-width="1.5" stroke-linecap="round"></line>
+        <line x1="12" y1="17" x2="12" y2="21.5" stroke="currentColor"
+          stroke-width="1.5" stroke-linecap="round"></line>
+        <line x1="2.5" y1="12" x2="7" y2="12" stroke="currentColor"
+          stroke-width="1.5" stroke-linecap="round"></line>
+        <line x1="17" y1="12" x2="21.5" y2="12" stroke="currentColor"
+          stroke-width="1.5" stroke-linecap="round"></line>
       </svg>
       <span>Locus<span class="accent">Hub</span></span>
     </a>
     <nav class="site-nav">
       <a href="/" class="{{ 'active' if active == 'home' else '' }}">Home</a>
-      <a href="/search-data" class="{{ 'active' if active == 'search_data' else '' }}">Search data</a>
-      <a href="/browser" class="{{ 'active' if active == 'browser' else '' }}">Data browser</a>
-      <a href="/tutorial" class="{{ 'active' if active == 'tutorial' else '' }}">Tutorial</a>
-      <a href="/news" class="{{ 'active' if active == 'news' else '' }}">News</a>
+      <a href="/search-data"
+        class="{{ 'active' if active == 'search_data' else '' }}">Search
+      data</a>
+      <a href="/browser"
+        class="{{ 'active' if active == 'browser' else '' }}">Data browser</a>
+      <a href="/explore"
+        class="{{ 'active' if active == 'explore' else '' }}">Explore</a>
+      <a href="/tutorial"
+        class="{{ 'active' if active == 'tutorial' else '' }}">Tutorial</a>
+      <a href="/contribute"
+        class="{{ 'active' if active == 'contribute' else '' }}"
+        >Contribute</a>
+      <a href="/news"
+        class="{{ 'active' if active == 'news' else '' }}">News</a>
     </nav>
     <span class="version">v{{ version }}</span>
   </header>
@@ -39,7 +55,8 @@
   <footer class="site-footer">
     <div class="site-footer-inner">
       <span class="site-footer-brand">Locus<span>Hub</span></span>
-      <span>QTL and GWAS data come from the shared LocusCompare2 database.</span>
+      <span>QTL and GWAS data come from the shared LocusCompare2
+      database.</span>
     </div>
   </footer>
 </body>

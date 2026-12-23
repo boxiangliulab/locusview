@@ -1,0 +1,387 @@
+{% extends "layout.html" %}
+{% block title %}{{ display.title }} — LocusHub{% endblock %}
+{% block content %}
+{# One Explore display (routers/explore.py). The controls are shared; the plot
+   is drawn by static/js/explore-{{ display.slug }}.js from /api/explore/{{
+   display.slug }}. #}
+<div class="explore-page" id="ex-page" data-display="{{ display.slug }}">
+  <a class="ex-back" href="/explore">&larr; All displays</a>
+  <h1>{{ display.title }}</h1>
+  <p class="muted lede">{{ display.summary }}</p>
+
+  <form class="ex-controls" id="ex-form" autocomplete="off">
+    {% if display.slug not in ("manhattan", "qqplot") %}
+    <label class="ex-field ex-locus">
+      {% if display.slug == "expression" %}
+      <span>Gene</span>
+      <input type="text" id="ex-locus" placeholder="TP53, or ENSG00000141510">
+      {% elif display.slug == "regulatory" %}
+      <span>Gene or variant</span>
+      <input type="text" id="ex-locus"
+        placeholder="KLF1, rs1421085, chr16_53767042_T_C or chr16:53767042">
+      <small class="muted">A gene shows its start
+      &plusmn;{{ "%g Mb" % (display.half_window / 1e6) if display.half_window >=
+        1000000 else "%d kb" % (display.half_window // 1000) }}, a variant its
+      position &plusmn;{{ "%g Mb" % (display.half_window / 1e6) if
+        display.half_window >= 1000000 else "%d kb" % (display.half_window //
+        1000) }}.</small>
+      {% else %}
+      <span>Gene or region</span>
+      <input type="text" id="ex-locus"
+        placeholder="TP53, or chr17:7000000-8000000">
+      <small class="muted">A gene shows its start
+      &plusmn;{{ "%g Mb" % (display.half_window / 1e6) if display.half_window >=
+        1000000 else "%d kb" % (display.half_window // 1000) }}.</small>
+      {% endif %}
+    </label>
+    {% endif %}
+    {% if display.slug in ("manhattan", "qqplot") %}
+    {# One GWAS (static/js/explore-manhattan.js, explore-qqplot.js). #}
+    <fieldset class="ex-side ex-contexts" data-side="a">
+      <legend>GWAS</legend>
+      <select class="ex-kind" hidden aria-hidden="true"><option
+        value="gwas">GWAS</option></select>
+      <div class="ex-row">
+        <select class="dq-input ex-dataset" aria-label="GWAS dataset"></select>
+        <select class="dq-input ex-trait" aria-label="GWAS trait"></select>
+      </div>
+      <div class="ex-qtl-only" hidden>
+        <select class="ex-project"></select><select
+          class="ex-type"></select><select class="ex-context"></select>
+      </div>
+      <div class="ex-gwas-only" hidden></div>
+      <div class="ex-phenotype-row" hidden><select
+        class="ex-phenotype"></select></div>
+    </fieldset>
+    {% elif display.slug == "finemapping" %}
+    {# One fine-mapped QTL dataset (static/js/explore-finemapping.js): the
+       picker lists only datasets with fine-mapping results; the phenotype
+       choice lists only phenotypes with credible sets. #}
+    <fieldset class="ex-side ex-contexts" data-side="a">
+      <legend>Fine-mapped QTL dataset</legend>
+      <select class="ex-kind" hidden aria-hidden="true"><option
+        value="qtl">QTL</option></select>
+      <div class="ex-row">
+        <select class="dq-input ex-dataset" aria-label="QTL dataset"></select>
+        <select class="dq-input ex-project" aria-label="Source project"
+          hidden></select>
+        <select class="dq-input ex-type" aria-label="QTL type"></select>
+        <select class="dq-input ex-context" aria-label="Context"></select>
+      </div>
+      <div class="ex-qtl-only" hidden></div>
+      <div class="ex-gwas-only" hidden><select class="ex-trait"></select></div>
+      <div class="ex-row ex-phenotype-row" hidden>
+        <label class="ex-inline">Phenotype with credible sets <select
+          class="dq-input ex-phenotype" aria-label="Phenotype"></select></label>
+      </div>
+    </fieldset>
+    {% elif display.slug == "expression" %}
+    {# No dataset choice: every context with a value is shown; the filter
+       appears with the result. #}
+    {% elif display.slug == "heatmap" %}
+    {# One picker, and the list of contexts to compare
+       (static/js/explore-heatmap.js). #}
+    <fieldset class="ex-side ex-contexts" data-side="pick">
+      <legend>Contexts</legend>
+      <select class="ex-kind" hidden aria-hidden="true"><option
+        value="qtl">QTL</option></select>
+      <div class="ex-row">
+        <select class="dq-input ex-dataset"
+          aria-label="Context dataset"></select>
+        <select class="dq-input ex-project" aria-label="Context source project"
+          hidden></select>
+        <select class="dq-input ex-type" aria-label="Context QTL type"></select>
+        <select class="dq-input ex-context" aria-label="Context"></select>
+      </div>
+      <div class="ex-row ex-gwas-only" hidden><select
+        class="ex-trait"></select></div>
+      <div class="ex-row ex-qtl-only">
+        <button type="button" class="rec-btn" id="ex-add">Add this
+        context</button>
+        <button type="button" class="rec-btn" id="ex-add-all">Add every context
+        of this type</button>
+        <button type="button" class="rec-btn" id="ex-clear">Clear</button>
+      </div>
+      <div class="ex-chips" id="ex-chips" aria-live="polite"></div>
+      <div class="ex-row ex-phenotype-row" hidden>
+        <label class="ex-inline">Phenotype <select class="dq-input ex-phenotype"
+          aria-label="Phenotype"></select></label>
+      </div>
+    </fieldset>
+    {% elif display.slug == "regulatory" %}
+    {# Global tracks (QTL contexts, an optional GWAS) and the biosamples whose
+       own data are drawn as one group each
+       (static/js/explore-regulatory.js). #}
+    {# QTL contexts and GWAS side by side (.ex-pair), like the LocusCompare
+       plot's two datasets #}
+    <fieldset class="ex-side ex-contexts ex-pair" data-side="pick">
+      <legend>QTL contexts</legend>
+      <select class="ex-kind" hidden aria-hidden="true"><option
+        value="qtl">QTL</option></select>
+      <div class="ex-row ex-qtl-only">
+        <select class="dq-input ex-dataset" aria-label="QTL dataset"></select>
+        <select class="dq-input ex-project" aria-label="QTL source project"
+          hidden></select>
+        <select class="dq-input ex-type" aria-label="QTL type"></select>
+        <select class="dq-input ex-context" aria-label="QTL context"></select>
+        <button type="button" class="rec-btn" id="ex-add-qtl">Add QTL
+        context</button>
+      </div>
+      <div class="ex-row ex-gwas-only" hidden><select
+        class="ex-trait"></select></div>
+      <div class="ex-chips" id="ex-qtl-chips" aria-live="polite"></div>
+      <div class="ex-phenotype-row" hidden><select
+        class="ex-phenotype"></select></div>
+    </fieldset>
+    <fieldset class="ex-side ex-contexts ex-pair" data-side="gwas">
+      <legend><label class="ex-inline"><input type="checkbox" id="ex-gwas-on">
+      GWAS</label></legend>
+      <select class="ex-kind" hidden aria-hidden="true"><option
+        value="gwas">GWAS</option></select>
+      <div class="ex-row ex-gwas-only">
+        <select class="dq-input ex-dataset" aria-label="GWAS dataset"></select>
+        <select class="dq-input ex-trait" aria-label="GWAS trait"></select>
+      </div>
+      <div class="ex-qtl-only" hidden><select
+        class="ex-project"></select><select class="ex-type"></select><select
+        class="ex-context"></select></div>
+      <div class="ex-phenotype-row" hidden><select
+        class="ex-phenotype"></select></div>
+    </fieldset>
+    {# Which annotation tracks are drawn: per data type (left) and per biosample
+       (right), ticked in two fixed-height tables side by side
+       (static/js/explore-regulatory.js). #}
+    <fieldset class="ex-side ex-contexts">
+      <legend>Annotation source</legend>
+      <div class="ex-tabs" role="tablist">
+        <button type="button" class="ex-tab on" role="tab" aria-selected="true"
+          data-panel="ex-panel-sources">Choose by data source</button>
+        <button type="button" class="ex-tab" role="tab" aria-selected="false"
+          data-panel="ex-panel-biosamples">Choose by biosamples</button>
+        <span class="muted ex-tabs-count" id="ex-sets-count"
+          aria-live="polite"></span>
+      </div>
+      <div class="ex-annot-panel" id="ex-panel-sources" role="tabpanel">
+        <div class="ex-annot-tools">
+          <input type="text" class="dq-input ex-annot-filter" id="ex-big-filter"
+            placeholder="Filter sets (sample, accession, cell)"
+            aria-label="Filter sets">
+          <span class="ex-help" tabindex="0" role="note"
+            aria-label="How to choose sets"
+            data-tip="Open a source with its arrow, down to its sets, under the
+              source's own sample names; ticked sets are drawn, and a tick on
+              any level ticks everything under it. A data type's row sets how
+              many of a biosample's sets ticking the biosample adds (0: none)
+              and the lowest link score kept.">?</span>
+        </div>
+        <div class="ex-table-wrap ex-annot-table ex-big" id="ex-big"><span
+          class="muted">Loading…</span></div>
+        <label class="ex-inline ex-annot-foot">Signal scale
+          <select class="dq-input" id="ex-scale">
+            <option value="track">each track to its own maximum</option>
+            <option value="assay">shared per assay across biosamples</option>
+          </select>
+        </label>
+      </div>
+      <div class="ex-annot-panel" id="ex-panel-biosamples" role="tabpanel"
+        hidden>
+        <div class="ex-annot-head"><strong id="ex-table-title">All biosamples
+        and their data</strong>
+          <span class="muted" id="ex-bio-count" aria-live="polite"></span></div>
+        <div class="ex-annot-tools">
+          <input type="text" class="dq-input ex-annot-filter"
+            id="ex-table-filter" placeholder="Filter biosamples"
+            aria-label="Filter biosamples">
+          <span class="ex-help" tabindex="0" role="note"
+            aria-label="How choosing by biosample works"
+            data-tip="Ticking a biosample ticks its sets in every source (as
+              many per data type as the data source tab says); they add to the
+              sets ticked there.">?</span>
+        </div>
+        <div class="ex-table-wrap ex-annot-table" id="ex-table"></div>
+      </div>
+    </fieldset>
+    {% else %}
+    {% for side, name in (("a", "Dataset A"), ("b", "Dataset B")) %}
+    <fieldset class="ex-side" data-side="{{ side }}">
+      <legend>{{ name }}</legend>
+      <div class="ex-row">
+        <select class="dq-input ex-kind" aria-label="{{ name }} kind"><option
+          value="qtl">QTL</option><option value="gwas">GWAS</option></select>
+        <select class="dq-input ex-dataset"
+          aria-label="{{ name }} dataset"></select>
+      </div>
+      <div class="ex-row ex-qtl-only">
+        <select class="dq-input ex-project"
+          aria-label="{{ name }} source project" hidden></select>
+        <select class="dq-input ex-type"
+          aria-label="{{ name }} QTL type"></select>
+        <select class="dq-input ex-context"
+          aria-label="{{ name }} context"></select>
+      </div>
+      <div class="ex-row ex-gwas-only" hidden>
+        <select class="dq-input ex-trait"
+          aria-label="{{ name }} trait"></select>
+      </div>
+      <div class="ex-row ex-phenotype-row" hidden>
+        <label class="ex-inline">Phenotype <select class="dq-input ex-phenotype"
+          aria-label="{{ name }} phenotype"></select></label>
+      </div>
+    </fieldset>
+    {% endfor %}
+    {% endif %}
+    <div class="ex-options">
+      {% if display.slug in ("locuscompare", "finemapping") %}
+      <label class="ex-inline">LD population
+        <select class="dq-input"
+          id="ex-population">{% for p in populations %}<option
+          {{ 'selected' if p == 'EUR' else
+            '' }}>{{ p }}</option>{% endfor %}</select>
+      </label>
+      {% elif display.slug == "manhattan" %}
+      <label class="ex-inline">Threshold p &lt;
+        <input type="text" class="dq-input ex-small" id="ex-pthreshold"
+          inputmode="decimal" placeholder="5e-8"
+               title="Variants below this p-value are all drawn and a red line marks it; less significant ones are sampled by order of magnitude (10%, 5%, then 1%)">
+      </label>
+      {% elif display.slug == "expression" %}
+      <label class="ex-inline"><input type="checkbox" id="ex-log"> Log
+      scale</label>
+      {% elif display.slug == "heatmap" %}
+      <label class="ex-inline">Variants
+        <input type="text" class="dq-input ex-rsids" id="ex-rsids"
+          placeholder="lead variants, or rs123, rs456"
+               title="Leave empty to show each context's lead variant; or list rs ids">
+      </label>
+      {% elif display.slug == "regulatory" %}
+      <label class="ex-inline">QTL arcs for p &lt;
+        <input type="text" class="dq-input ex-small" id="ex-eqtl-p"
+          inputmode="decimal" placeholder="1e-5"
+               title="A QTL track links each variant below this p-value to the gene (or peak) it acts on">
+      </label>
+      <label class="ex-inline">Focus variant at
+        <input type="text" class="dq-input ex-small" id="ex-focus"
+          inputmode="numeric" placeholder="lead"
+               title="A position on the window's chromosome; empty: the lead variant of the first QTL context (else the GWAS)">
+      </label>
+      {% elif display.slug == "correlation" %}
+      <label class="ex-inline">Variants
+        <select class="dq-input" id="ex-threshold">
+          <option value="">All shared variants</option>
+          <option value="0.05">p &lt; 0.05 in either dataset</option>
+          <option value="0.001">p &lt; 1e-3 in either dataset</option>
+          <option value="0.00001">p &lt; 1e-5 in either dataset</option>
+          <option value="5e-8">p &lt; 5e-8 in either dataset</option>
+        </select>
+      </label>
+      {% endif %}
+      <button type="submit" class="sd-submit" id="ex-run">Visualize</button>
+    </div>
+  </form>
+
+  <p class="muted" id="ex-error" hidden></p>
+  {% if display.slug == "regulatory" %}<div id="ex-loading"
+    hidden></div>{% endif %}
+  <div id="ex-result" hidden>
+    <p class="ex-summary" id="ex-summary"></p>
+    <div id="ex-legend" class="ex-legend"></div>
+    {% if display.slug == "expression" %}<details class="ex-filter"
+      id="ex-filter-box"><summary>Choose contexts</summary><div
+      id="ex-filter"></div></details>{% endif %}
+    {% if display.slug == "regulatory" %}
+    <div class="ex-zoom" role="group" aria-label="Zoom">
+      <span class="muted">Zoom</span>
+      <span class="ex-seg">
+        <button type="button" data-zoom="0.3333" title="Zoom in 3×">In
+        3×</button>
+        <button type="button" data-zoom="0.6667" title="Zoom in 1.5×">In
+        1.5×</button>
+        <button type="button" data-zoom="1.5" title="Zoom out 1.5×">Out
+        1.5×</button>
+        <button type="button" data-zoom="3" title="Zoom out 3×">Out 3×</button>
+      </span>
+      <label class="ex-inline ex-guide"
+        title="A dashed line through every track at one position: the gene's TSS (a region: its centre) until you click the figure to move it">
+        <input type="checkbox" id="ex-guide" checked> Guide line <span
+          class="muted" id="ex-guide-pos"></span></label>
+      <form class="ex-inline ex-guide-to" id="ex-guide-form"
+        onsubmit="return false">
+        <input type="text" class="dq-input" id="ex-guide-to"
+          placeholder="Move it to a gene, variant or position"
+               aria-label="Move the guide line to a gene, variant or position">
+        <button type="submit" class="rec-btn">Go</button>
+        <span class="muted" id="ex-guide-msg" aria-live="polite"></span>
+      </form>
+      <label class="ex-inline"
+        title="The gene track draws each gene's Ensembl canonical transcript; tick to draw every GENCODE v39 transcript">
+        <input type="checkbox" id="ex-all-tx"> All transcripts</label>
+      <span class="muted ex-hidden" id="ex-hidden"></span>
+    </div>
+    {% endif %}
+    {% if display.slug == "finemapping" %}
+    {# The Data Browser's LD legend and LocusZoom panel (multi-track-plot.js),
+       then the sets. #}
+    <div class="legend" id="ex-ld-legend" hidden style="margin-bottom:12px">
+      <span><span class="swatch" style="background:#f97316"></span>lead</span>
+      <span><span class="swatch" style="background:#a020f0"></span>credible set
+      lead</span>
+      <span><span class="swatch"
+        style="background:#DB3D11"></span>0.8&ndash;1.0</span>
+      <span><span class="swatch"
+        style="background:#F8C32A"></span>0.6&ndash;0.8</span>
+      <span><span class="swatch"
+        style="background:#6EFE68"></span>0.4&ndash;0.6</span>
+      <span><span class="swatch"
+        style="background:#26BCE1"></span>0.2&ndash;0.4</span>
+      <span><span class="swatch" style="background:#463699"></span>&lt;&nbsp;0.2
+      / not in panel</span>
+      <span class="muted" style="font-size:0.78rem">LD from the 1000 Genomes
+      phase 3 panel chosen above. Gray points have no rsID.</span>
+    </div>
+    {% endif %}
+    {% if display.slug == "locuscompare" %}
+    {# coloc on demand, beside the plots: the range the LocusZoom panels show
+       (it follows a zoom), computed only when asked
+       (static/js/explore-locuscompare.js, /api/explore/coloc). #}
+    <div class="ex-coloc-wrap">
+      <div id="ex-plot" class="ex-plot"></div>
+      <aside class="ex-coloc" id="ex-coloc" aria-live="polite">
+        <h3>Colocalisation (coloc)</h3>
+        <p class="muted ex-coloc-range">Range: <span
+          id="ex-coloc-range"></span></p>
+        <p class="muted ex-coloc-help">The variants both datasets have in the
+        range the LocusZoom plots show; zoom them to narrow it.</p>
+        <details class="ex-coloc-priors"><summary>Priors</summary>
+          <label>p1 <input type="text" class="dq-input" id="ex-coloc-p1"
+            value="1e-4" inputmode="decimal"></label>
+          <label>p2 <input type="text" class="dq-input" id="ex-coloc-p2"
+            value="1e-4" inputmode="decimal"></label>
+          <label>p12 <input type="text" class="dq-input" id="ex-coloc-p12"
+            value="1e-5" inputmode="decimal"></label>
+        </details>
+        <button type="button" class="sd-submit" id="ex-coloc-run">Calculate
+        coloc</button>
+        <div id="ex-coloc-result"></div>
+      </aside>
+    </div>
+    {% else %}
+    <div id="ex-plot" class="ex-plot"></div>
+    {% endif %}
+    <p class="ex-links" id="ex-links" hidden></p>
+    <p class="muted ex-note" id="ex-note"></p>
+    {% if display.slug == "regulatory" %}<div id="ex-tracks"></div>{% endif %}
+    {% if display.slug == "finemapping" %}<div id="ex-sets"
+      class="ex-sets"></div>{% endif %}
+  </div>
+  {% if display.slug != "regulatory" %}<div id="ex-loading"
+    hidden></div>{% endif %}
+</div>
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
+<script src="{{ asset('js/plot-download.js') }}"></script>
+<script src="{{ asset('js/explore-common.js') }}"></script>
+{% if display.slug == "finemapping" %}
+<script src="{{ asset('js/gene-track.js') }}"></script>
+<script src="{{ asset('js/multi-track-plot.js') }}"></script>
+{% endif %}
+<script src="{{ asset('js/explore-' ~ display.slug ~ '.js') }}"></script>
+{% endblock %}

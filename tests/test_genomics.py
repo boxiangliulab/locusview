@@ -58,7 +58,8 @@ def test_invalid_zero_based_raises(start: int, end: int) -> None:
     length=st.integers(min_value=0, max_value=1000),
 )
 def test_round_trip_is_identity(start: int, length: int) -> None:
-    """Converting 1-based → 0-based → 1-based must return the original interval."""
+    """Converting 1-based → 0-based → 1-based must return the original
+    interval."""
     end = start + length
     start0, end0 = one_based_closed_to_zero_based(start, end)
     assert zero_based_half_open_to_one_based(start0, end0) == (start, end)

@@ -41,7 +41,9 @@ def test_region() -> None:
     "text",
     ["chrY:1-100", "chrM:1-100", "chrMT:1-100", "chr23:1-100", "chr99:1-100"],
 )
-def test_region_rejects_chromosomes_not_supported_by_the_backend(text: str) -> None:
+def test_region_rejects_chromosomes_not_supported_by_the_backend(
+    text: str,
+) -> None:
     assert parse_query(text).kind is QueryKind.UNKNOWN
 
 
@@ -61,8 +63,12 @@ def test_variant_with_alleles() -> None:
     assert (q.chrom, q.position, q.ref, q.alt) == ("X", 12345, "A", "G")
 
 
-@pytest.mark.parametrize("text", ["chrY:1", "chrM:1", "chrMT:1", "chr23:1", "chr99:1"])
-def test_variant_rejects_chromosomes_not_supported_by_the_backend(text: str) -> None:
+@pytest.mark.parametrize(
+    "text", ["chrY:1", "chrM:1", "chrMT:1", "chr23:1", "chr99:1"]
+)
+def test_variant_rejects_chromosomes_not_supported_by_the_backend(
+    text: str,
+) -> None:
     assert parse_query(text).kind is QueryKind.UNKNOWN
 
 
@@ -78,4 +84,6 @@ def test_unrecognised_is_unknown(text: str) -> None:
 
 
 def test_whitespace_is_trimmed() -> None:
-    assert parse_query("  rs42  ") == ParsedQuery(QueryKind.RSID, "rs42", rsid="rs42")
+    assert parse_query("  rs42  ") == ParsedQuery(
+        QueryKind.RSID, "rs42", rsid="rs42"
+    )

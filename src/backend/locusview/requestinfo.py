@@ -2,29 +2,38 @@
 
 Defines the :class:`QtlRepository` interface (a ``Protocol``). Implementations:
 
-* :class:`FakeQtlRepository` — in-memory canned data for tests and offline development.
-* :class:`~locusview.connectpostgres.PostgresQtlRepository` (``connectpostgres.py``) — reads the
-  **new** Postgres locuscompare2 DB (superseded the MySQL one below, 2026-08).
-* ``LocuscompareRepository`` — reads the **old** shared locuscompare2 **MySQL** database
-  (ADR-0008). **Commented out below, not deleted**, 2026-08: kept as a fallback pattern in case
-  something the new Postgres DB still lacks needs to come back to it. Both gaps this note
-  originally listed (gene-annotation, LD-reference) have since landed in the new DB — see
-  ``connectpostgres.py``'s module docstring — so nothing currently depends on this path.
+* :class:`FakeQtlRepository` — in-memory canned data for tests and offline
+  development.
+* :class:`~locusview.connectpostgres.PostgresQtlRepository`
+  (``connectpostgres.py``) — reads the **new** Postgres locuscompare2 DB
+  (superseded the MySQL one below, 2026-08).
+* ``LocuscompareRepository`` — reads the **old** shared locuscompare2 **MySQL**
+  database (ADR-0008). **Commented out below, not deleted**, 2026-08: kept as a
+  fallback pattern in case something the new Postgres DB still lacks needs to
+  come back to it. Both gaps this note originally listed (gene-annotation,
+  LD-reference) have since landed in the new DB — see ``connectpostgres.py``'s
+  module docstring — so nothing currently depends on this path.
 
-**Old locuscompare2 MySQL model (verified against the live DB).** ``eqtl_raw`` is a *catalog* of
-datasets (one row per tissue; ``id`` -> shard). The associations live in per-dataset shard tables
-``eqtl_snp_{id}`` with integer-encoded keys (``rs_id``, ``gene_id``, ``chrom``). Gene metadata
-(symbol <-> Ensembl id <-> coordinates) lives in ``gencode_v26_hg38``. NOTE: the shards store no
-ref/alt/effect_allele or MAF, so ``beta``'s sign is not interpretable from the DB alone (issue #18).
+**Old locuscompare2 MySQL model (verified against the live DB).** ``eqtl_raw``
+is a *catalog* of datasets (one row per tissue; ``id`` -> shard). The
+associations live in per-dataset shard tables ``eqtl_snp_{id}`` with
+integer-encoded keys (``rs_id``, ``gene_id``, ``chrom``). Gene metadata (symbol
+<-> Ensembl id <-> coordinates) lives in ``gencode_v26_hg38``. NOTE: the shards
+store no ref/alt/effect_allele or MAF, so ``beta``'s sign is not interpretable
+from the DB alone (issue #18).
 
-**New locuscompare2 Postgres model** — see ``connectpostgres.py``'s module docstring.
+**New locuscompare2 Postgres model** — see ``connectpostgres.py``'s module
+docstring.
 
-Programming to the :class:`QtlRepository` interface lets the app and its tests run against
-:class:`FakeQtlRepository` today and swap in a real implementation unchanged.
+Programming to the :class:`QtlRepository` interface lets the app and its tests
+run against :class:`FakeQtlRepository` today and swap in a real implementation
+unchanged.
 """
 
 from __future__ import annotations
 
+import math
+import random
 import re
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
@@ -34,12 +43,14 @@ from typing import Any, Protocol
 class RepositoryTimeoutError(RuntimeError):
     """A real-DB query failed or timed out — not a bug in the query logic.
 
-    Known cause today: the ``eqtl_snp_*`` shards are effectively indexed only by ``gene_id``
-    (the pattern every original query used). :meth:`LocuscompareRepository.associations_in_region`
-    (filters by chrom/position) and :meth:`LocuscompareRepository.associations_for_rsid` (filters
-    by rs_id) can full-scan and time out until a covering index lands — a real DDL change on the
-    *shared* DB, routed through schema-change-coordination (owner Junbin), same pattern as the
-    already-known LD-table index gap. See docs/process/status.md.
+    Known cause today: the ``eqtl_snp_*`` shards are effectively indexed only by
+    ``gene_id`` (the pattern every original query used).
+    :meth:`LocuscompareRepository.associations_in_region` (filters by
+    chrom/position) and :meth:`LocuscompareRepository.associations_for_rsid`
+    (filters by rs_id) can full-scan and time out until a covering index lands —
+    a real DDL change on the *shared* DB, routed through
+    schema-change-coordination (owner Junbin), same pattern as the already-known
+    LD-table index gap. See docs/process/status.md.
     """
 
 
@@ -55,23 +66,28 @@ class CatalogStats:
 
 @dataclass(frozen=True)
 class Dataset:
-    """A QTL dataset in the catalog (one per tissue), keyed by its integer id."""
+    """A QTL dataset in the catalog (one per tissue), keyed by its integer
+    id."""
 
     id: int
-    # Display label for the context: the level-2 context when the dataset has one (e.g. caQTL's
-    # "cMono_CD14"), else level 1 (e.g. eQTL's "Whole_Blood") — never both joined. Built in
-    # connectpostgres.py's datasets(); see there for why.
+    # Display label for the context: the level-2 context when the dataset has
+    # one (e.g. caQTL's "cMono_CD14"), else level 1 (e.g. eQTL's "Whole_Blood")
+    # — never both joined. Built in connectpostgres.py's datasets(); see there
+    # for why.
     tissue: str
     source: str  # the catalog `type` column, e.g. "gtex-v8"
-    source_project_id: str | None = None  # qtl_lists.source_project_id, e.g. "INTERVAL"
+    source_project_id: str | None = (
+        None  # qtl_lists.source_project_id, e.g. "INTERVAL"
+    )
 
     @property
     def catalog_parts(self) -> tuple[str, str, str]:
         """``(dataset, qtl_type, population)`` parsed from ``source``.
 
-        Dataset names may themselves contain hyphens (notably ``eQTL-Catalogue``), so the two
-        metadata suffixes must be split from the right. Legacy source strings without both
-        suffixes retain their whole value as the dataset name.
+        Dataset names may themselves contain hyphens (notably
+        ``eQTL-Catalogue``), so the two metadata suffixes must be split from the
+        right. Legacy source strings without both suffixes retain their whole
+        value as the dataset name.
         """
         parts = self.source.rsplit("-", 2)
         if len(parts) == 2:  # legacy source form such as "gtex-v8"
@@ -95,11 +111,35 @@ class Gene:
 
 
 @dataclass(frozen=True)
+class Transcript:
+    """A GENCODE v39 transcript (``gencode_v39_transcripts``), 1-based inclusive
+    coordinates."""
+
+    transcript_id: str  # versioned, e.g. "ENST00000264834.6"
+    name: str  # e.g. "KLF1-201"
+    transcript_type: str
+    gene_symbol: str
+    gene_ensembl_id: str  # versioned, as Gene.ensembl_id
+    chrom: str
+    start: int
+    end: int
+    strand: str
+    cds_start: int | None
+    cds_end: int | None
+    is_canonical: bool
+    is_mane_select: bool
+    exons: tuple[
+        tuple[int, int], ...
+    ]  # (start, end) in exon-number order (5' to 3')
+
+
+@dataclass(frozen=True)
 class EqtlAssociation:
     """One eQTL association from a dataset shard.
 
-    ``effect_allele`` and MAF are intentionally absent — the source shards do not store them
-    (issue #18), so ``beta``'s direction is not interpretable from this record alone.
+    ``effect_allele`` and MAF are intentionally absent — the source shards do
+    not store them (issue #18), so ``beta``'s direction is not interpretable
+    from this record alone.
     """
 
     dataset_id: int
@@ -110,30 +150,119 @@ class EqtlAssociation:
     pvalue: float | None
     beta: float | None
     se: float | None
-    # Populated only by :meth:`PostgresQtlRepository.cis_associations` (gene-anchored, bounded —
-    # see its docstring); every other association source leaves these ``None``. Together with
-    # ``chrom``/``position`` they let a caller derive a ``variant_id`` (``chr{chrom}_{position}_
+    # Populated only by :meth:`PostgresQtlRepository.cis_associations`
+    # (gene-anchored, bounded — see its docstring); every other association
+    # source leaves these ``None``. Together with ``chrom``/``position`` they
+    # let a caller derive a ``variant_id`` (``chr{chrom}_{position}_
     # {ref}_{alt}``) without widening this dataclass further.
     ref: str | None = None
     alt: str | None = None
     # Populated by both :meth:`~PostgresQtlRepository.cis_associations` and
-    # :meth:`~PostgresQtlRepository.associations_in_region` — which phenotype (gene, splice
-    # junction, or caQTL peak) this row was tested under. Lets callers group a locus's variants by
-    # phenotype (see ``routers/locus.py``'s ``_group_by_phenotype``), since one genomic window can
-    # legitimately contain variants tested against several different phenotypes at once.
+    # :meth:`~PostgresQtlRepository.associations_in_region` — which phenotype
+    # (gene, splice junction, or caQTL peak) this row was tested under. Lets
+    # callers group a locus's variants by phenotype (see ``routers/locus.py``'s
+    # ``_group_by_phenotype``), since one genomic window can legitimately
+    # contain variants tested against several different phenotypes at once.
     phenotype_id: str | None = None
     median_tpm: float | None = None
-    # The shard row's own id, filled by :meth:`~PostgresQtlRepository.associations_for_phenotype`
-    # only. Fine-mapping members reference it, so it joins the two without comparing alleles.
+    # The shard row's own id, filled by
+    # :meth:`~PostgresQtlRepository.associations_for_phenotype` only.
+    # Fine-mapping members reference it, so it joins the two without comparing
+    # alleles.
     snp_id: int | None = None
 
 
 @dataclass(frozen=True)
+class ExpressionValue:
+    """One context's median expression (TPM) of a gene: GTEx's tissue matrix, or
+    a QTL phenotype table's ``median_tpm`` column."""
+
+    dataset: str  # e.g. "GTEx_v10", "eQTL-Catalogue"
+    context: str  # tissue or cell type label
+    value: float
+    source_project_id: str | None = (
+        None  # e.g. "Alasoo_2018" within eQTL-Catalogue
+    )
+
+
+@dataclass(frozen=True)
+class ManhattanSample:
+    """A GWAS's points for a genome-wide plot: within each p-value band of
+    ``tiers`` (upper bound, share kept) a random share of its variants. ``rows``
+    are (chromosome, position, p-value, variant id)."""
+
+    tiers: tuple[tuple[float, float], ...]
+    rows: list[tuple[str, int, float, str | None]]
+
+
+@dataclass(frozen=True)
+class RegulatorySet:
+    """One regulatory annotation set in LocusCompare2's ``regulatory_sources``:
+    a source (e.g. "ABC Nasser 2021") in one biosample; ``kind`` is ``element``
+    or ``link``."""
+
+    id: int
+    source: str
+    kind: str
+    assay: str
+    biosample: str
+    accession: str
+    score_name: str
+    version: str = ""
+    url: str = ""
+    biosample_id: int | None = (
+        None  # the harmonized biosample (regulatory_biosamples)
+    )
+    target: str = ""  # ChIP-seq target, e.g. H3K27ac
+    file_path: str = ""  # a signal set's bigWig
+    # Provenance: the lab that made the data, its project (ENCODE4, Roadmap,
+    # GGR, BLUEPRINT ...), the database it was downloaded from, its ENCODE
+    # experiment, and the sample as the source describes it (donor, treatment)
+    # with its life stage.
+    producer: str = ""
+    project: str = ""
+    distributor: str = ""
+    experiment: str = ""
+    sample: str = ""
+    life_stage: str = ""
+
+
+@dataclass(frozen=True)
+class RegulatoryBiosample:
+    """A harmonized cell type, cell line or tissue (LocusCompare2's
+    ``regulatory_biosamples``) and the data sets it has: ``datasets`` are (data
+    type, number of sets), e.g. ("DNase-seq", 2), ("ENCODE-rE2G", 1)."""
+
+    id: int
+    term_id: str
+    name: str
+    classification: str
+    organ_slims: str
+    system_slims: str
+    datasets: tuple[tuple[str, int], ...] = ()
+    color: str = ""  # Roadmap epigenomes: the colour of their Roadmap group
+
+
+@dataclass(frozen=True)
+class RegulatoryLinkRow:
+    """A link between two GRCh38 intervals on one chromosome (start1 <=
+    start2)."""
+
+    start1: int
+    end1: int
+    start2: int
+    end2: int
+    gene_symbol: str | None
+    score: float | None
+
+
+@dataclass(frozen=True)
 class CredibleSet:
-    """One fine-mapped credible set of a phenotype. ``members`` are ``(snp_id, pip)``: ``snp_id``
-    is the :attr:`EqtlAssociation.snp_id` it belongs to, or ``None`` for a member the association
-    table doesn't carry (indels, which the QTL import excludes). ``top_position`` is the position
-    of the highest-PIP member, whether or not the association table carries it."""
+    """One fine-mapped credible set of a phenotype. ``members`` are ``(snp_id,
+    pip)``: ``snp_id`` is the :attr:`EqtlAssociation.snp_id` it belongs to, or
+    ``None`` for a member the association table doesn't carry (indels, which the
+    QTL import excludes). ``top_position`` is the position of the highest-PIP
+    member, whether or not the association table carries it."""
 
     source_id: str
     size: int
@@ -143,8 +272,78 @@ class CredibleSet:
 
 
 @dataclass(frozen=True)
+class CredibleSetMember:
+    """One variant of a fine-mapped credible set, as the fine-mapping lists it:
+    the set (its source id, size and purity), the variant
+    (``chr{chrom}_{position}_{ref}_{alt}``, rsID when known) and its PIP.
+    ``snp_id`` is the association row it matches
+    (:attr:`EqtlAssociation.snp_id`), or ``None`` for a member the association
+    table doesn't carry (indels)."""
+
+    source_id: str
+    size: int
+    min_r2: float | None
+    variant_id: str
+    rs_id: str | None
+    chrom: str
+    position: int | None
+    ref: str
+    alt: str
+    pip: float
+    snp_id: int | None = None
+
+
+@dataclass(frozen=True)
+class VariantAnnotation:
+    """What the variant annotation tables say about one variant (chrom "1",
+    VCF-style position, ref, alt): its Ensembl 105 / GENCODE 39 consequence
+    (``variant_annotation_ensembl_vep105``) and its gnomAD v4.1 genomes
+    frequency and in silico scores (``variant_annotation_gnomad_v4_1_genomes``;
+    all ``None`` when gnomAD doesn't have the variant, ``in_gnomad`` False)."""
+
+    most_severe: str | None = None  # an SO term, e.g. missense_variant
+    category: str | None = None  # coding, splice, utr, intron, ...
+    impact: str | None = None  # HIGH, MODERATE, LOW, MODIFIER
+    consequences: str | None = None  # every SO term, most severe first
+    clinical_significance: str | None = None  # Ensembl's ClinVar terms
+    in_gnomad: bool = False
+    gnomad_filter: str | None = None  # PASS, or e.g. AC0;AS_VQSR
+    gnomad_af: float | None = None
+    gnomad_grpmax: str | None = None  # the genetic ancestry group of max AF
+    gnomad_af_grpmax: float | None = None
+    # (group, AF) for each genetic ancestry group (afr, ami, amr, asj, eas,
+    # fin, mid, nfe, sas, remaining)
+    gnomad_af_groups: tuple[tuple[str, float | None], ...] | None = None
+    cadd_phred: float | None = None
+    spliceai_ds_max: float | None = None
+    revel_max: float | None = None
+    pangolin_largest_ds: float | None = None
+    # LOFTEE predicted loss-of-function (gnomAD's Ensembl transcripts): the best
+    # confidence, HC or LC; its genes; the call on a MANE Select transcript;
+    # LOFTEE's filters and flags (comma-separated)
+    lof: str | None = None
+    lof_genes: str | None = None
+    lof_mane: str | None = None
+    lof_filter: str | None = None
+    lof_flags: str | None = None
+
+
+@dataclass(frozen=True)
+class GeneSpan:
+    """A GENCODE v39 gene body (``gencode_v39``) with its gene type."""
+
+    symbol: str
+    ensembl_id: str
+    gene_type: str  # protein_coding, lncRNA, processed_pseudogene, ...
+    start: int
+    end: int
+    strand: str
+
+
+@dataclass(frozen=True)
 class PhenotypeSummary:
-    """Small, database-aggregated summary used to list phenotypes in a region."""
+    """Small, database-aggregated summary used to list phenotypes in a
+    region."""
 
     phenotype_id: str | None
     gene_id: int | None
@@ -155,8 +354,9 @@ class PhenotypeSummary:
 
 @dataclass(frozen=True)
 class PhenotypeLead:
-    """One phenotype's most significant (min-p) variant in one QTL dataset — a gene search's row
-    on the Search data tab (see :meth:`QtlRepository.gene_phenotype_leads`)."""
+    """One phenotype's most significant (min-p) variant in one QTL dataset — a
+    gene search's row on the Search data tab (see
+    :meth:`QtlRepository.gene_phenotype_leads`)."""
 
     phenotype_id: str
     gene_id: int | None
@@ -172,9 +372,9 @@ class PhenotypeLead:
 
 @dataclass(frozen=True)
 class GwasDataset:
-    """A GWAS trait/list in the catalog (one per trait x population), keyed by its integer id
-    (the ``gwas_snp_{id}`` shard number — same "id = shard number" convention as :class:`Dataset`
-    uses for QTL)."""
+    """A GWAS trait/list in the catalog (one per trait x population), keyed by
+    its integer id (the ``gwas_snp_{id}`` shard number — same "id = shard
+    number" convention as :class:`Dataset` uses for QTL)."""
 
     id: int
     trait: str
@@ -185,11 +385,12 @@ class GwasDataset:
 
 @dataclass(frozen=True)
 class GwasAssociation:
-    """One GWAS association from a trait shard. No gene concept (GWAS is trait x variant, not
-    gene x variant) — comparison/click-to-pin still isn't available for GWAS points (see
-    routers/comparison.py), but ``rs_id``/``ref``/``alt`` (populated by
-    :meth:`PostgresQtlRepository.gwas_associations_in_region`'s ``variant_rsid_mapping_raw`` join)
-    let GWAS locuszoom panels be LD-colored client-side the same way QTL panels are."""
+    """One GWAS association from a trait shard. No gene concept (GWAS is trait x
+    variant, not gene x variant) — comparison/click-to-pin still isn't available
+    for GWAS points (see routers/comparison.py), but ``rs_id``/``ref``/``alt``
+    (populated by :meth:`PostgresQtlRepository.gwas_associations_in_region`'s
+    ``variant_rsid_mapping_raw`` join) let GWAS locuszoom panels be LD-colored
+    client-side the same way QTL panels are."""
 
     dataset_id: int
     chrom: int
@@ -204,14 +405,17 @@ class GwasAssociation:
 
 @dataclass(frozen=True)
 class QtlContextEntry:
-    """One row of the body map's underlying data: a QTL dataset's tissue/cell-type label, from
-    ``qtl_contexts`` joined back to its dataset. ``level_2`` is optional (e.g. a cell type within
-    a tissue); ``qtl_list_id`` is the dataset id to select in the Data Browser."""
+    """One row of the body map's underlying data: a QTL dataset's
+    tissue/cell-type label, from ``qtl_contexts`` joined back to its dataset.
+    ``level_2`` is optional (e.g. a cell type within a tissue); ``qtl_list_id``
+    is the dataset id to select in the Data Browser."""
 
     qtl_list_id: int
     level_1: str
     level_2: str | None
-    dataset_label: str  # e.g. "GTEx_v10-eQTL" — "{dataset}-{qtltype}", no population
+    dataset_label: (
+        str  # e.g. "GTEx_v10-eQTL" — "{dataset}-{qtltype}", no population
+    )
 
 
 class QtlRepository(Protocol):
@@ -222,42 +426,61 @@ class QtlRepository(Protocol):
         ...
 
     def catalog_stats(self) -> CatalogStats:
-        """Return publication, tissue, cell-type, and association counts for Home."""
+        """Return publication, tissue, cell-type, and association counts for
+        Home."""
         ...
 
     def resolve_gene(self, symbol_or_ensembl: str) -> Gene | None:
-        """Resolve a gene symbol or Ensembl id to a :class:`Gene`, or ``None`` if unknown."""
+        """Resolve a gene symbol or Ensembl id to a :class:`Gene`, or ``None``
+        if unknown."""
         ...
 
     def genes_in_region(self, chrom: str, start: int, end: int) -> list[Gene]:
-        """Return up to 1001 overlapping GENCODE genes, ordered by genomic start."""
+        """Return up to 1001 overlapping GENCODE genes, ordered by genomic
+        start."""
+        ...
+
+    def transcripts_in_region(
+        self, chrom: str, start: int, end: int, canonical_only: bool = True
+    ) -> list[Transcript]:
+        """GENCODE transcripts overlapping [start, end] (1-based) with their
+        exons, ordered by start; only each gene's Ensembl canonical transcript
+        when ``canonical_only``. Empty when the transcript table is absent."""
         ...
 
     def eqtls_for_gene(
         self, gene_id: int, dataset_ids: Sequence[int], limit: int = 100
     ) -> list[EqtlAssociation]:
-        """Return eQTL associations for ``gene_id`` within the given datasets."""
+        """Return eQTL associations for ``gene_id`` within the given
+        datasets."""
         ...
 
-    def cis_associations(self, gene_id: int, dataset_id: int) -> list[EqtlAssociation]:
-        """ALL cis variants for one gene in ONE tissue (the regional-plot set, ~thousands)."""
+    def cis_associations(
+        self, gene_id: int, dataset_id: int
+    ) -> list[EqtlAssociation]:
+        """ALL cis variants for one gene in ONE tissue (the regional-plot set,
+        ~thousands)."""
         ...
 
-    def ld_r2(self, chrom: str, lead_rs_id: int, population: str) -> dict[int, float]:
-        """r² of every partner variant to the lead, from the 1000G LD panel (excludes the lead)."""
+    def ld_r2(
+        self, chrom: str, lead_rs_id: int, population: str
+    ) -> dict[int, float]:
+        """r² of every partner variant to the lead, from the 1000G LD panel
+        (excludes the lead)."""
         ...
 
     def tissues_with_signal(
         self, gene_id: int, p_threshold: float = 1e-5
     ) -> list[tuple[int, str, float]]:
-        """(dataset_id, tissue, min_pvalue) for tissues where the gene has a significant eQTL."""
+        """(dataset_id, tissue, min_pvalue) for tissues where the gene has a
+        significant eQTL."""
         ...
 
     def associations_in_region(
         self, chrom: str, start: int, end: int, dataset_id: int
     ) -> list[EqtlAssociation]:
-        """All variants in ONE dataset within ``[start, end]`` on ``chrom`` — the region-mode
-        locus set (not anchored to a gene)."""
+        """All variants in ONE dataset within ``[start, end]`` on ``chrom`` —
+        the region-mode locus set (not anchored to a gene)."""
         ...
 
     def phenotype_summaries_in_region(
@@ -270,21 +493,28 @@ class QtlRepository(Protocol):
         *,
         anchor_only: bool = False,
     ) -> list[PhenotypeSummary]:
-        """Return phenotypes overlapping the window, or anchored in it when ``anchor_only``.
+        """Return phenotypes overlapping the window, or anchored in it when
+        ``anchor_only``.
 
-        Anchor mode uses the gene TSS (+ start / - end) or the caQTL peak midpoint.
+        Anchor mode uses the gene TSS (+ start / - end) or the caQTL peak
+        midpoint.
 
-        "Overlaps" is about the phenotype's own coordinates — a caQTL peak, or a gene — NOT about
-        where its tested variants fall: a cis window reaches ~1 Mb past the feature, so matching on
-        variant positions returns peaks/genes that sit well outside the region the user typed.
+        "Overlaps" is about the phenotype's own coordinates — a caQTL peak, or a
+        gene — NOT about where its tested variants fall: a cis window reaches ~1
+        Mb past the feature, so matching on variant positions returns
+        peaks/genes that sit well outside the region the user typed.
 
-        Implementations should aggregate before transferring rows; this is the initial
-        region/variant-mode request and must not materialize the full association window.
+        Implementations should aggregate before transferring rows; this is the
+        initial region/variant-mode request and must not materialize the full
+        association window.
         """
         ...
 
-    def phenotypes_for_gene(self, gene: Gene, dataset_id: int) -> list[PhenotypeSummary]:
-        """Return every phenotype matched to a gene, without loading association values."""
+    def phenotypes_for_gene(
+        self, gene: Gene, dataset_id: int
+    ) -> list[PhenotypeSummary]:
+        """Return every phenotype matched to a gene, without loading association
+        values."""
         ...
 
     def variant_hits(
@@ -294,10 +524,10 @@ class QtlRepository(Protocol):
         dataset_ids: Sequence[int],
         max_pvalue: float | None = None,
     ) -> list[EqtlAssociation]:
-        """Every association at exactly ``chrom:position`` across several QTL datasets, in one
-        round trip (each row's ``dataset_id`` says which) — only those with ``p < max_pvalue``
-        when a threshold is given. Backs the Search data tab's variant
-        search (``routers/search_data.py``)."""
+        """Every association at exactly ``chrom:position`` across several QTL
+        datasets, in one round trip (each row's ``dataset_id`` says which) —
+        only those with ``p < max_pvalue`` when a threshold is given. Backs the
+        Search data tab's variant search (``routers/search_data.py``)."""
         ...
 
     def gwas_variant_hits(
@@ -307,68 +537,275 @@ class QtlRepository(Protocol):
         dataset_ids: Sequence[int],
         max_pvalue: float | None = None,
     ) -> list[GwasAssociation]:
-        """:meth:`variant_hits` for GWAS traits: every association at exactly ``chrom:position``
-        across several GWAS shards in one round trip, ``p < max_pvalue`` when given. Carries only
-        ``pvalue``/``beta`` (``se``/``ref``/``alt``/``rs_id`` are ``None``)."""
+        """:meth:`variant_hits` for GWAS traits: every association at exactly
+        ``chrom:position`` across several GWAS shards in one round trip, ``p <
+        max_pvalue`` when given. Carries only ``pvalue``/``beta``
+        (``se``/``ref``/``alt``/``rs_id`` are ``None``)."""
         ...
 
     def gene_phenotype_leads(
         self, gene: Gene, dataset_ids: Sequence[int]
     ) -> list[tuple[int, PhenotypeLead]]:
-        """``(dataset_id, lead)`` for each of the gene's phenotypes (matched as in
-        :meth:`phenotypes_for_gene`) across several QTL datasets: that phenotype's most significant
-        variant, with its rsID where one resolves, in one round trip. Phenotypes with no p-valued
-        association are omitted. Backs the Search data tab's gene search."""
+        """``(dataset_id, lead)`` for each of the gene's phenotypes (matched as
+        in :meth:`phenotypes_for_gene`) across several QTL datasets: that
+        phenotype's most significant variant, with its rsID where one resolves,
+        in one round trip. Phenotypes with no p-valued association are omitted.
+        Backs the Search data tab's gene search."""
         ...
 
     def associations_for_phenotype(
-        self, dataset_id: int, phenotype_id: str, chrom: str, start: int, end: int
+        self,
+        dataset_id: int,
+        phenotype_id: str,
+        chrom: str,
+        start: int,
+        end: int,
     ) -> list[EqtlAssociation]:
-        """ALL variants tested for ONE phenotype in one dataset, enriched with rs_id/ref/alt where
-        available — the region/variant-mode equivalent of :meth:`cis_associations`'s per-gene
-        enrichment (see ``connectpostgres.py``'s docstring for why ``associations_in_region`` itself
-        can't afford this for a whole window at once)."""
+        """ALL variants tested for ONE phenotype in one dataset, enriched with
+        rs_id/ref/alt where available — the region/variant-mode equivalent of
+        :meth:`cis_associations`'s per-gene enrichment (see
+        ``connectpostgres.py``'s docstring for why ``associations_in_region``
+        itself can't afford this for a whole window at once)."""
         ...
 
-    def credible_sets(self, dataset_id: int, phenotype_id: str) -> list[CredibleSet] | None:
-        """One phenotype's fine-mapped credible sets, or ``None`` when the dataset has no (fully
-        imported) fine-mapping results at all — as opposed to ``[]``, fine-mapped but no credible
-        set for this phenotype."""
+    def credible_sets(
+        self, dataset_id: int, phenotype_id: str
+    ) -> list[CredibleSet] | None:
+        """One phenotype's fine-mapped credible sets, or ``None`` when the
+        dataset has no (fully imported) fine-mapping results at all — as opposed
+        to ``[]``, fine-mapped but no credible set for this phenotype."""
+        ...
+
+    def credible_set_members(
+        self, dataset_id: int, phenotype_id: str
+    ) -> list[CredibleSetMember] | None:
+        """Every member of one phenotype's credible sets with its variant and
+        PIP, sets in the order of :meth:`credible_sets` and members by PIP,
+        highest first; ``None`` as there."""
+        ...
+
+    def finemapped_dataset_ids(self) -> set[int]:
+        """The QTL datasets whose fine-mapping results are fully imported."""
+        ...
+
+    def variant_annotations(
+        self, variants: Sequence[tuple[str, int, str, str]]
+    ) -> dict[tuple[str, int, str, str], VariantAnnotation]:
+        """The annotation of each (chrom, position, ref, alt) that either
+        annotation table holds; the others are left out."""
+        ...
+
+    def variant_annotations_at(
+        self, chrom: str, position: int
+    ) -> list[tuple[str, str, VariantAnnotation]]:
+        """(ref, alt, annotation) of every allele pair either annotation table
+        holds at one position."""
+        ...
+
+    def variant_annotations_in(
+        self, chrom: str, start: int, end: int
+    ) -> dict[tuple[int, str, str], VariantAnnotation]:
+        """Every variant either annotation table holds in [start, end]
+        (1-based), by (position, ref, alt)."""
+        ...
+
+    def gene_spans(self, chrom: str, start: int, end: int) -> list[GeneSpan]:
+        """Every GENCODE v39 gene body (its transcripts' span) overlapping
+        [start, end], with its type."""
+        ...
+
+    def gene_constraints(
+        self, gene_ids: Sequence[str]
+    ) -> dict[str, dict[str, Any]]:
+        """gnomAD v4.1 constraint of genes by unversioned Ensembl id (``pli``,
+        ``loeuf``, ``loeuf_decile``, ``flags``); genes without it are left
+        out."""
+        ...
+
+    def coloc_info(self, kind: str, dataset_id: int) -> dict[str, Any]:
+        """What coloc needs to know of a dataset: ``sample_size``, ``type``
+        ("quant" or "cc"), and for a case-control GWAS ``n_case`` /
+        ``n_control`` (each None when not recorded)."""
+        ...
+
+    def variant_mafs(
+        self,
+        kind: str,
+        dataset_id: int,
+        chrom: str,
+        start: int,
+        end: int,
+        phenotype_id: str | None,
+    ) -> dict[tuple[int, str, str], float]:
+        """The minor allele frequency each variant in [start, end] (1-based) has
+        in the dataset (a QTL context: for one phenotype), by (position, ref,
+        alt); variants without one are left out."""
+        ...
+
+    def finemapped_phenotypes(
+        self, dataset_id: int, phenotype_ids: Sequence[str]
+    ) -> set[str]:
+        """Those of ``phenotype_ids`` that have at least one credible set in the
+        dataset."""
+        ...
+
+    def gene_expression(self, gene: Gene) -> list[ExpressionValue]:
+        """The gene's median TPM in every context that records one; the others
+        are left out."""
+        ...
+
+    def gwas_manhattan_sample(
+        self,
+        dataset_id: int,
+        tiers: tuple[tuple[float, float], ...],
+        seed: float,
+    ) -> ManhattanSample:
+        """Within each p-value band a random share of the variants (see
+        :class:`ManhattanSample`); the same ``seed`` gives the same sample.
+        Reads the whole table: callers cache it."""
+        ...
+
+    def rsids_for_variants(self, variant_ids: Sequence[str]) -> dict[str, int]:
+        """rs numbers of ``chr<chrom>_<pos>_<ref>_<alt>`` variant ids (either
+        allele order)."""
+        ...
+
+    def gwas_row_version(self, dataset_id: int) -> int:
+        """A number that changes when the GWAS table is rewritten (for caching
+        its plots)."""
+        ...
+
+    def regulatory_sets(self) -> list[RegulatorySet]:
+        """The fully loaded regulatory annotation sets (cCREs, enhancer-gene
+        links, loops)."""
+        ...
+
+    def regulatory_elements(
+        self, set_id: int, chrom: str, start: int, end: int
+    ) -> list[tuple[int, int, str, str]]:
+        """Elements of one set overlapping the window: (start, end, element id,
+        class)."""
+        ...
+
+    def regulatory_biosamples(self) -> list[RegulatoryBiosample]:
+        """Every harmonized biosample that has at least one complete regulatory
+        data set."""
+        ...
+
+    def signal_bins(
+        self,
+        set_id: int,
+        chrom: str,
+        start: int,
+        end: int,
+        bins: int,
+        stat: str = "max",
+    ) -> list[float | None]:
+        """A signal set's ``stat`` ("max" or "mean") in each of ``bins`` equal
+        bins over the window."""
+        ...
+
+    def segments(
+        self, set_id: int, chrom: str, start: int, end: int
+    ) -> list[tuple[int, int, str, str]]:
+        """A segments set's (ChromHMM states') segments in the window: (start,
+        end, state, rgb)."""
+        ...
+
+    def regulatory_links(
+        self,
+        set_id: int,
+        chrom: str,
+        start: int,
+        end: int,
+        limit: int,
+        min_score: float | None = None,
+    ) -> list[RegulatoryLinkRow]:
+        """Links of one set with at least one end in the window and a score of
+        at least ``min_score`` (when given), strongest first, at most limit."""
+        ...
+
+    def regulatory_link_counts(
+        self,
+        set_id: int,
+        chrom: str,
+        start: int,
+        end: int,
+        min_score: float | None = None,
+    ) -> tuple[int, int]:
+        """(links with an end in the window, those of them scoring at least
+        ``min_score``)."""
+        ...
+
+    def regulatory_links_at(
+        self,
+        set_ids: Sequence[int],
+        chrom: str,
+        start: int,
+        end: int,
+        gene_symbol: str | None = None,
+        limit: int = 10_000,
+    ) -> list[tuple[int, RegulatoryLinkRow]]:
+        """Links of many sets at once with an end overlapping [start, end)
+        (0-based, half-open), naming ``gene_symbol`` when given
+        (case-insensitive): (set id, link), strongest first per source table, at
+        most ``limit`` per table."""
+        ...
+
+    def regulatory_elements_at(
+        self, set_ids: Sequence[int], chrom: str, start: int, end: int
+    ) -> list[tuple[int, int, int, str, str]]:
+        """Elements of many sets at once overlapping [start, end) (0-based,
+        half-open): (set id, start, end, element id, class)."""
+        ...
+
+    def gwas_pvalue_histogram(
+        self, dataset_id: int, resolution: int
+    ) -> list[tuple[int, int]]:
+        """Every variant's -log10(P) counted per bin of width 1 /
+        ``resolution``: (bin, count), bin = floor(-log10(P) * resolution). A
+        p-value reported as 0 falls in the bin of the smallest positive p-value.
+        Reads the whole table: callers cache it."""
         ...
 
     def associations_for_rsid(
         self, rs_id: int, dataset_ids: Sequence[int], gene_id: int | None = None
     ) -> list[EqtlAssociation]:
-        """One variant's stats across multiple datasets — resolves a bare rsID's position and
-        powers the cross-tissue variant comparison table.
+        """One variant's stats across multiple datasets — resolves a bare rsID's
+        position and powers the cross-tissue variant comparison table.
 
-        Pass ``gene_id`` whenever it's known (the shards are effectively indexed by gene_id
-        only) — it turns an unindexed, potentially slow ``rs_id``-only scan into a fast
-        ``gene_id AND rs_id`` lookup. See :class:`RepositoryTimeoutError`.
+        Pass ``gene_id`` whenever it's known (the shards are effectively indexed
+        by gene_id only) — it turns an unindexed, potentially slow
+        ``rs_id``-only scan into a fast ``gene_id AND rs_id`` lookup. See
+        :class:`RepositoryTimeoutError`.
         """
         ...
 
     def resolve_variant(self, rs_id: int) -> tuple[str, int] | None:
-        """``(chrom, position)`` for a bare rsID, or ``None`` if it doesn't resolve to a known
-        variant at all — a standalone existence check, independent of any particular QTL/GWAS
-        dataset (unlike :meth:`associations_for_rsid`, which needs ``dataset_ids`` up front).
-        Powers the Data Browser's variant-mode "does this rsID even exist" step."""
+        """``(chrom, position)`` for a bare rsID, or ``None`` if it doesn't
+        resolve to a known variant at all — a standalone existence check,
+        independent of any particular QTL/GWAS dataset (unlike
+        :meth:`associations_for_rsid`, which needs ``dataset_ids`` up front).
+        Powers the Data Browser's variant-mode "does this rsID even exist" step.
+        """
         ...
 
     def gwas_datasets(self) -> list[GwasDataset]:
-        """Return the GWAS trait catalog (parallel to :meth:`datasets` for QTL)."""
+        """Return the GWAS trait catalog (parallel to :meth:`datasets` for
+        QTL)."""
         ...
 
     def gwas_associations_in_region(
         self, chrom: str, start: int, end: int, dataset_id: int
     ) -> list[GwasAssociation]:
-        """All GWAS variants in one trait shard within ``[start, end]`` on ``chrom`` — GWAS has
-        no gene concept, so this is the only lookup shape (region-anchored, like QTL's
-        :meth:`associations_in_region`)."""
+        """All GWAS variants in one trait shard within ``[start, end]`` on
+        ``chrom`` — GWAS has no gene concept, so this is the only lookup shape
+        (region-anchored, like QTL's :meth:`associations_in_region`)."""
         ...
 
     def qtl_contexts(self) -> list[QtlContextEntry]:
-        """Every QTL dataset's tissue/cell-type label — drives the Home page body map."""
+        """Every QTL dataset's tissue/cell-type label — drives the Home page
+        body map."""
         ...
 
 
@@ -381,11 +818,13 @@ _ENSG = re.compile(r"^ENSG0*(\d+)$", re.IGNORECASE)
 
 
 def _parse_peak_id(phenotype_id: str | None) -> tuple[str, int, int] | None:
-    """Parse an interval id (``"chr1_628997_629498[:name]"``) into ``(chrom, start, end)``.
+    """Parse an interval id (``"chr1_628997_629498[:name]"``) into ``(chrom,
+    start, end)``.
 
-    Returns ``None`` for anything else — a gene id, an sQTL splice-cluster id, or a malformed
-    peak — so callers can fall back to placing the phenotype by its gene. ``chrom`` comes back
-    bare (``"1"``), matching :class:`Gene`'s form.
+    Returns ``None`` for anything else — a gene id, an sQTL splice-cluster id,
+    or a malformed peak — so callers can fall back to placing the phenotype by
+    its gene. ``chrom`` comes back bare (``"1"``), matching :class:`Gene`'s
+    form.
     """
     if not phenotype_id:
         return None
@@ -398,17 +837,21 @@ def _parse_peak_id(phenotype_id: str | None) -> tuple[str, int, int] | None:
 
 
 CHROMS = frozenset([*(str(i) for i in range(1, 23)), "X"])
-POPULATIONS = frozenset({"AFR", "AMR", "EAS", "EUR", "SAS"})  # LD populations — see note above
+POPULATIONS = frozenset(
+    {"AFR", "AMR", "EAS", "EUR", "SAS"}
+)  # LD populations — see note above
 
-# ── Legacy MySQL-only helpers (commented out with LocuscompareRepository below) ────────────
+# ── Legacy MySQL-only helpers (commented out with LocuscompareRepository below)
+# ────────────
 #
 # _GENCODE_TABLE = "gencode_v26_hg38"  # GTEx v8 uses GENCODE v26 (hg38)
 # _RS_PARTNER = re.compile(r"^rs(\d+)$")
 #
-# # A server-side cap (MySQL optimizer hint, not a client socket timeout) for the two queries that
-# # can hit an unindexed full-table-scan: associations_in_region (chrom/position) and
-# # associations_for_rsid without a gene_id (rs_id alone). The client-side read_timeout doesn't
-# # reliably bound this on the shared, NodePort-proxied DB, so the query itself must self-limit.
+# # A server-side cap (MySQL optimizer hint, not a client socket timeout) for
+# the two queries that # can hit an unindexed full-table-scan:
+# associations_in_region (chrom/position) and # associations_for_rsid without a
+# gene_id (rs_id alone). The client-side read_timeout doesn't # reliably bound
+# this on the shared, NodePort-proxied DB, so the query itself must self-limit.
 # _MAX_EXECUTION_TIME_HINT = "/*+ MAX_EXECUTION_TIME(8000) */"
 #
 #
@@ -434,8 +877,9 @@ def ensembl_number(ensembl_id: str) -> int:
     return int(m.group(1))
 
 
-# Legacy MySQL-only (commented out with LocuscompareRepository below) — the new schema's shard
-# naming (qtl_snp_{id}) and table-safety validation live in connectpostgres.py instead.
+# Legacy MySQL-only (commented out with LocuscompareRepository below) — the new
+# schema's shard naming (qtl_snp_{id}) and table-safety validation live in
+# connectpostgres.py instead.
 #
 # def _shard_table(dataset_id: int) -> str:
 #     """Return the shard table name for a dataset id.
@@ -449,7 +893,8 @@ def ensembl_number(ensembl_id: str) -> int:
 
 
 def _to_float(value: Any) -> float | None:
-    """Coerce a raw DB value to ``float``, or ``None`` if it's ``NULL``/not numeric."""
+    """Coerce a raw DB value to ``float``, or ``None`` if it's ``NULL``/not
+    numeric."""
     if value is None:
         return None
     try:
@@ -459,7 +904,8 @@ def _to_float(value: Any) -> float | None:
 
 
 def _to_int(value: Any) -> int | None:
-    """Coerce a raw DB value to ``int``, or ``None`` if it's ``NULL``/not numeric."""
+    """Coerce a raw DB value to ``int``, or ``None`` if it's ``NULL``/not
+    numeric."""
     if value is None:
         return None
     try:
@@ -468,8 +914,9 @@ def _to_int(value: Any) -> int | None:
         return None
 
 
-# Legacy MySQL-only row mappers (commented out with LocuscompareRepository below) — shaped for
-# that schema's column order. connectpostgres.py has its own, shaped for the new schema.
+# Legacy MySQL-only row mappers (commented out with LocuscompareRepository
+# below) — shaped for that schema's column order. connectpostgres.py has its
+# own, shaped for the new schema.
 #
 # def _row_to_eqtl(dataset_id: int, row: Row) -> EqtlAssociation:
 #     return EqtlAssociation(
@@ -514,8 +961,12 @@ class FakeQtlRepository:
         qtl_contexts: Sequence[QtlContextEntry] | None = None,
         catalog_stats: CatalogStats | None = None,
         credible_sets: dict[int, dict[str, list[CredibleSet]]] | None = None,
+        expression: dict[int, list[ExpressionValue]] | None = None,
+        regulatory: dict[RegulatorySet, list[Any]] | None = None,
+        biosamples: list[RegulatoryBiosample] | None = None,
     ) -> None:
-        """Store the canned rows each method below filters/scans in memory — no DB, no network."""
+        """Store the canned rows each method below filters/scans in memory — no
+        DB, no network."""
         self._datasets = list(datasets or ())
         self._associations = list(associations or ())
         self._genes = list(genes or ())
@@ -525,6 +976,9 @@ class FakeQtlRepository:
         self._qtl_contexts = list(qtl_contexts or ())
         self._catalog_stats = catalog_stats
         self._credible_sets = dict(credible_sets or {})
+        self._expression = dict(expression or {})
+        self._regulatory = dict(regulatory or {})
+        self._biosamples = list(biosamples or [])
 
     def datasets(self) -> list[Dataset]:
         """See :meth:`QtlRepository.datasets`."""
@@ -535,7 +989,8 @@ class FakeQtlRepository:
         if self._catalog_stats is not None:
             return self._catalog_stats
         return CatalogStats(
-            # Fake datasets have no publication metadata; count distinct source labels here.
+            # Fake datasets have no publication metadata; count distinct source
+            # labels here.
             publications=len({dataset.source for dataset in self._datasets}),
             tissues=len(
                 {
@@ -555,37 +1010,90 @@ class FakeQtlRepository:
         )
 
     def resolve_gene(self, symbol_or_ensembl: str) -> Gene | None:
-        """See :meth:`QtlRepository.resolve_gene` — matches by symbol or bare/versioned Ensembl
-        id."""
+        """See :meth:`QtlRepository.resolve_gene` — matches by symbol or
+        bare/versioned Ensembl id."""
         key = symbol_or_ensembl.strip()
         core = key.split(".", 1)[0].upper()
         for g in self._genes:
-            if g.symbol.upper() == key.upper() or g.ensembl_id.split(".", 1)[0].upper() == core:
+            if (
+                g.symbol.upper() == key.upper()
+                or g.ensembl_id.split(".", 1)[0].upper() == core
+            ):
                 return g
         return None
 
     def genes_in_region(self, chrom: str, start: int, end: int) -> list[Gene]:
         """See :meth:`QtlRepository.genes_in_region`."""
         return sorted(
-            (g for g in self._genes if g.chrom == chrom and g.start <= end and g.end >= start),
+            (
+                g
+                for g in self._genes
+                if g.chrom == chrom and g.start <= end and g.end >= start
+            ),
             key=lambda g: (g.start, g.ensembl_id),
         )[:1001]
+
+    def transcripts_in_region(
+        self, chrom: str, start: int, end: int, canonical_only: bool = True
+    ) -> list[Transcript]:
+        """See :meth:`QtlRepository.transcripts_in_region`: each canned gene's
+        canonical transcript is its whole body as one exon (two for genes over 2
+        kb), no CDS."""
+        out = []
+        for g in self.genes_in_region(chrom, start, end):
+            mid = (g.start + g.end) // 2
+            exons = (
+                ((g.start, g.end),)
+                if g.end - g.start < 2000
+                else ((g.start, g.start + 500), (mid, g.end))
+            )
+            if g.strand == "-":
+                exons = tuple(reversed(exons))
+            out.append(
+                Transcript(
+                    f"ENST{g.gene_id:011d}.1",
+                    f"{g.symbol}-201",
+                    "protein_coding",
+                    g.symbol,
+                    g.ensembl_id,
+                    g.chrom,
+                    g.start,
+                    g.end,
+                    g.strand,
+                    None,
+                    None,
+                    True,
+                    True,
+                    exons,
+                )
+            )
+        return out
 
     def eqtls_for_gene(
         self, gene_id: int, dataset_ids: Sequence[int], limit: int = 100
     ) -> list[EqtlAssociation]:
         """See :meth:`QtlRepository.eqtls_for_gene`."""
         wanted = set(dataset_ids)
-        hits = [a for a in self._associations if a.gene_id == gene_id and a.dataset_id in wanted]
+        hits = [
+            a
+            for a in self._associations
+            if a.gene_id == gene_id and a.dataset_id in wanted
+        ]
         return hits[:limit]
 
-    def cis_associations(self, gene_id: int, dataset_id: int) -> list[EqtlAssociation]:
+    def cis_associations(
+        self, gene_id: int, dataset_id: int
+    ) -> list[EqtlAssociation]:
         """See :meth:`QtlRepository.cis_associations`."""
         return [
-            a for a in self._associations if a.gene_id == gene_id and a.dataset_id == dataset_id
+            a
+            for a in self._associations
+            if a.gene_id == gene_id and a.dataset_id == dataset_id
         ]
 
-    def ld_r2(self, chrom: str, lead_rs_id: int, population: str) -> dict[int, float]:
+    def ld_r2(
+        self, chrom: str, lead_rs_id: int, population: str
+    ) -> dict[int, float]:
         """See :meth:`QtlRepository.ld_r2`."""
         return dict(self._ld.get((chrom, lead_rs_id, population), {}))
 
@@ -596,10 +1104,15 @@ class FakeQtlRepository:
         name = {d.id: d.tissue for d in self._datasets}
         best: dict[int, float] = {}
         for a in self._associations:
-            if a.gene_id == gene_id and a.pvalue is not None and a.pvalue < p_threshold:
+            if (
+                a.gene_id == gene_id
+                and a.pvalue is not None
+                and a.pvalue < p_threshold
+            ):
                 best[a.dataset_id] = min(best.get(a.dataset_id, 1.0), a.pvalue)
         return sorted(
-            ((ds, name.get(ds, str(ds)), p) for ds, p in best.items()), key=lambda t: t[2]
+            ((ds, name.get(ds, str(ds)), p) for ds, p in best.items()),
+            key=lambda t: t[2],
         )
 
     def associations_in_region(
@@ -609,24 +1122,39 @@ class FakeQtlRepository:
         return [
             a
             for a in self._associations
-            if a.dataset_id == dataset_id and str(a.chrom) == chrom and start <= a.position <= end
+            if a.dataset_id == dataset_id
+            and str(a.chrom) == chrom
+            and start <= a.position <= end
         ]
 
     def _phenotype_overlaps(
-        self, hit: EqtlAssociation, chrom: str, start: int, end: int, *, anchor_only: bool = False
+        self,
+        hit: EqtlAssociation,
+        chrom: str,
+        start: int,
+        end: int,
+        *,
+        anchor_only: bool = False,
     ) -> bool:
-        """Whether this association's PHENOTYPE (not its variant) overlaps ``[start, end]``.
+        """Whether this association's PHENOTYPE (not its variant) overlaps
+        ``[start, end]``.
 
-        A ``chr_start_end`` phenotype id carries the caQTL peak's own coordinates; otherwise the
-        phenotype is a gene, whose coordinates come from this fake's ``genes``. With neither
-        available there's nothing to place the phenotype by, so it can't match.
+        A ``chr_start_end`` phenotype id carries the caQTL peak's own
+        coordinates; otherwise the phenotype is a gene, whose coordinates come
+        from this fake's ``genes``. With neither available there's nothing to
+        place the phenotype by, so it can't match.
         """
         peak = _parse_peak_id(hit.phenotype_id)
         if peak is not None:
             peak_chrom, peak_start, peak_end = peak
             if anchor_only:
-                return peak_chrom == chrom and 2 * start <= peak_start + peak_end <= 2 * end
-            return peak_chrom == chrom and peak_start <= end and peak_end >= start
+                return (
+                    peak_chrom == chrom
+                    and 2 * start <= peak_start + peak_end <= 2 * end
+                )
+            return (
+                peak_chrom == chrom and peak_start <= end and peak_end >= start
+            )
         gene = next((g for g in self._genes if g.gene_id == hit.gene_id), None)
         if gene is None:
             return False
@@ -650,34 +1178,54 @@ class FakeQtlRepository:
         for hit in self._associations:
             if hit.dataset_id != dataset_id:
                 continue
-            if not self._phenotype_overlaps(hit, chrom, start, end, anchor_only=anchor_only):
+            if not self._phenotype_overlaps(
+                hit, chrom, start, end, anchor_only=anchor_only
+            ):
                 continue
             groups.setdefault(hit.phenotype_id, []).append(hit)
         summaries = []
         for phenotype_id, group in groups.items():
-            ranked = sorted(group, key=lambda a: (a.pvalue is None, a.pvalue or 0.0))
+            ranked = sorted(
+                group, key=lambda a: (a.pvalue is None, a.pvalue or 0.0)
+            )
             lead = ranked[0]
             summaries.append(
-                PhenotypeSummary(phenotype_id, lead.gene_id, lead.position, lead.pvalue, len(group))
+                PhenotypeSummary(
+                    phenotype_id,
+                    lead.gene_id,
+                    lead.position,
+                    lead.pvalue,
+                    len(group),
+                )
             )
-        summaries.sort(key=lambda s: (s.lead_pvalue is None, s.lead_pvalue or 0.0))
+        summaries.sort(
+            key=lambda s: (s.lead_pvalue is None, s.lead_pvalue or 0.0)
+        )
         return summaries[:limit]
 
-    def phenotypes_for_gene(self, gene: Gene, dataset_id: int) -> list[PhenotypeSummary]:
+    def phenotypes_for_gene(
+        self, gene: Gene, dataset_id: int
+    ) -> list[PhenotypeSummary]:
         """See :meth:`QtlRepository.phenotypes_for_gene`."""
         groups: dict[str | None, int | None] = {}
         for hit in self._associations:
-            matched = hit.dataset_id == dataset_id and hit.gene_id == gene.gene_id
+            matched = (
+                hit.dataset_id == dataset_id and hit.gene_id == gene.gene_id
+            )
             if not matched and hit.dataset_id == dataset_id:
                 peak = _parse_peak_id(hit.phenotype_id)
                 # Gene mode's peak rule: the peak CONTAINS the gene's start (see
-                # PostgresQtlRepository.cis_associations), not merely overlaps its span.
+                # PostgresQtlRepository.cis_associations), not merely overlaps
+                # its span.
                 matched = peak is not None and (
                     peak[0] == gene.chrom and peak[1] <= gene.start <= peak[2]
                 )
             if matched:
                 groups[hit.phenotype_id] = hit.gene_id
-        return [PhenotypeSummary(pid, gid, None, None, 0) for pid, gid in groups.items()]
+        return [
+            PhenotypeSummary(pid, gid, None, None, 0)
+            for pid, gid in groups.items()
+        ]
 
     def variant_hits(
         self,
@@ -689,8 +1237,12 @@ class FakeQtlRepository:
         """See :meth:`QtlRepository.variant_hits`."""
         out: list[EqtlAssociation] = []
         for dataset_id in dataset_ids:
-            for hit in self.associations_in_region(chrom, position, position, dataset_id):
-                if max_pvalue is None or (hit.pvalue is not None and hit.pvalue < max_pvalue):
+            for hit in self.associations_in_region(
+                chrom, position, position, dataset_id
+            ):
+                if max_pvalue is None or (
+                    hit.pvalue is not None and hit.pvalue < max_pvalue
+                ):
                     out.append(hit)
         return out
 
@@ -703,10 +1255,15 @@ class FakeQtlRepository:
     ) -> list[GwasAssociation]:
         """See :meth:`QtlRepository.gwas_variant_hits`."""
         return [
-            GwasAssociation(a.dataset_id, a.chrom, a.position, a.pvalue, a.beta, None)
+            GwasAssociation(
+                a.dataset_id, a.chrom, a.position, a.pvalue, a.beta, None
+            )
             for dataset_id in dataset_ids
-            for a in self.gwas_associations_in_region(chrom, position, position, dataset_id)
-            if max_pvalue is None or (a.pvalue is not None and a.pvalue < max_pvalue)
+            for a in self.gwas_associations_in_region(
+                chrom, position, position, dataset_id
+            )
+            if max_pvalue is None
+            or (a.pvalue is not None and a.pvalue < max_pvalue)
         ]
 
     def gene_phenotype_leads(
@@ -715,7 +1272,10 @@ class FakeQtlRepository:
         """See :meth:`QtlRepository.gene_phenotype_leads`."""
         out: list[tuple[int, PhenotypeLead]] = []
         for dataset_id in dataset_ids:
-            wanted = {p.phenotype_id for p in self.phenotypes_for_gene(gene, dataset_id)}
+            wanted = {
+                p.phenotype_id
+                for p in self.phenotypes_for_gene(gene, dataset_id)
+            }
             best: dict[str, EqtlAssociation] = {}
             for a in self._associations:
                 if a.dataset_id != dataset_id or a.pvalue is None:
@@ -723,7 +1283,9 @@ class FakeQtlRepository:
                 if a.phenotype_id is None or a.phenotype_id not in wanted:
                     continue
                 current = best.get(a.phenotype_id)
-                if current is None or (current.pvalue is not None and a.pvalue < current.pvalue):
+                if current is None or (
+                    current.pvalue is not None and a.pvalue < current.pvalue
+                ):
                     best[a.phenotype_id] = a
             out.extend(
                 (
@@ -746,7 +1308,12 @@ class FakeQtlRepository:
         return out
 
     def associations_for_phenotype(
-        self, dataset_id: int, phenotype_id: str, chrom: str, start: int, end: int
+        self,
+        dataset_id: int,
+        phenotype_id: str,
+        chrom: str,
+        start: int,
+        end: int,
     ) -> list[EqtlAssociation]:
         """See :meth:`QtlRepository.associations_for_phenotype`."""
         return [
@@ -758,10 +1325,363 @@ class FakeQtlRepository:
             and start <= a.position <= end
         ]
 
-    def credible_sets(self, dataset_id: int, phenotype_id: str) -> list[CredibleSet] | None:
+    def gene_expression(self, gene: Gene) -> list[ExpressionValue]:
+        """See :meth:`QtlRepository.gene_expression` (canned values, keyed by
+        gene_id)."""
+        return list(self._expression.get(gene.gene_id, ()))
+
+    def gwas_manhattan_sample(
+        self,
+        dataset_id: int,
+        tiers: tuple[tuple[float, float], ...],
+        seed: float,
+    ) -> ManhattanSample:
+        """See :meth:`QtlRepository.gwas_manhattan_sample` (a deterministic draw
+        per variant)."""
+        rng = random.Random(seed)
+        rows = []
+        for a in self._gwas_associations:
+            if a.dataset_id != dataset_id or a.pvalue is None:
+                continue
+            share = next(
+                (s for bound, s in tiers if a.pvalue < bound), tiers[-1][1]
+            )
+            if share >= 1 or rng.random() < share:
+                rows.append(
+                    (
+                        str(a.chrom),
+                        a.position,
+                        a.pvalue,
+                        f"chr{a.chrom}_{a.position}_{a.ref}_{a.alt}"
+                        if a.ref and a.alt
+                        else None,
+                    )
+                )
+        return ManhattanSample(tiers, rows)
+
+    def gwas_pvalue_histogram(
+        self, dataset_id: int, resolution: int
+    ) -> list[tuple[int, int]]:
+        """See :meth:`QtlRepository.gwas_pvalue_histogram`."""
+        ps = [
+            a.pvalue
+            for a in self._gwas_associations
+            if a.dataset_id == dataset_id
+            and a.pvalue is not None
+            and 0 <= a.pvalue <= 1
+        ]
+        low = min((p for p in ps if p > 0), default=1.0)
+        bins: dict[int, int] = {}
+        for p in ps:
+            b = int(-math.log10(max(p, low)) * resolution)
+            bins[b] = bins.get(b, 0) + 1
+        return sorted(bins.items())
+
+    def regulatory_sets(self) -> list[RegulatorySet]:
+        """See :meth:`QtlRepository.regulatory_sets`."""
+        return list(self._regulatory)
+
+    def regulatory_elements(
+        self, set_id: int, chrom: str, start: int, end: int
+    ) -> list[tuple[int, int, str, str]]:
+        """See :meth:`QtlRepository.regulatory_elements`: canned (chrom, start,
+        end, id, class)."""
+        rows = next(
+            (r for s, r in self._regulatory.items() if s.id == set_id), []
+        )
+        return [
+            (s, e, i, c)
+            for ch, s, e, i, c in rows
+            if ch == chrom and s <= end and e >= start
+        ]
+
+    def regulatory_biosamples(self) -> list[RegulatoryBiosample]:
+        """See :meth:`QtlRepository.regulatory_biosamples`."""
+        return list(self._biosamples)
+
+    def signal_bins(
+        self,
+        set_id: int,
+        chrom: str,
+        start: int,
+        end: int,
+        bins: int,
+        stat: str = "max",
+    ) -> list[float | None]:
+        """See :meth:`QtlRepository.signal_bins`: canned [(chrom, start, end,
+        value)] intervals (the maximum in each bin, whatever ``stat``)."""
+        rows = next(
+            (r for s, r in self._regulatory.items() if s.id == set_id), []
+        )
+        span = (end - start) / bins
+        out: list[float | None] = [None] * bins
+        for ch, s, e, v in rows:
+            if ch != chrom or e <= start or s >= end:
+                continue
+            for i in range(
+                max(0, int((s - start) // span)),
+                min(bins, int((e - start) // span) + 1),
+            ):
+                out[i] = max(out[i] or v, v)
+        return out
+
+    def segments(
+        self, set_id: int, chrom: str, start: int, end: int
+    ) -> list[tuple[int, int, str, str]]:
+        """See :meth:`QtlRepository.segments`: canned (chrom, start, end, state,
+        rgb)."""
+        rows = next(
+            (r for s, r in self._regulatory.items() if s.id == set_id), []
+        )
+        return [
+            (s, e, n, c)
+            for ch, s, e, n, c in rows
+            if ch == chrom and s < end and e > start
+        ]
+
+    def _links_in(
+        self, set_id: int, chrom: str, start: int, end: int
+    ) -> list[RegulatoryLinkRow]:
+        rows = next(
+            (r for s, r in self._regulatory.items() if s.id == set_id), []
+        )
+        return [
+            x
+            for ch, x in rows
+            if ch == chrom
+            and (
+                (x.start1 <= end and x.end1 >= start)
+                or (x.start2 <= end and x.end2 >= start)
+            )
+        ]
+
+    def regulatory_links(
+        self,
+        set_id: int,
+        chrom: str,
+        start: int,
+        end: int,
+        limit: int,
+        min_score: float | None = None,
+    ) -> list[RegulatoryLinkRow]:
+        """See :meth:`QtlRepository.regulatory_links`: canned (chrom,
+        RegulatoryLinkRow)."""
+        hits = [
+            x
+            for x in self._links_in(set_id, chrom, start, end)
+            if min_score is None
+            or (x.score is not None and x.score >= min_score)
+        ]
+        return sorted(hits, key=lambda x: -(x.score or 0))[:limit]
+
+    def regulatory_link_counts(
+        self,
+        set_id: int,
+        chrom: str,
+        start: int,
+        end: int,
+        min_score: float | None = None,
+    ) -> tuple[int, int]:
+        """See :meth:`QtlRepository.regulatory_link_counts`."""
+        hits = self._links_in(set_id, chrom, start, end)
+        passing = [
+            x
+            for x in hits
+            if min_score is None
+            or (x.score is not None and x.score >= min_score)
+        ]
+        return len(hits), len(passing)
+
+    def regulatory_links_at(
+        self,
+        set_ids: Sequence[int],
+        chrom: str,
+        start: int,
+        end: int,
+        gene_symbol: str | None = None,
+        limit: int = 10_000,
+    ) -> list[tuple[int, RegulatoryLinkRow]]:
+        """See :meth:`QtlRepository.regulatory_links_at`: canned links,
+        half-open overlap."""
+        out = []
+        for s, rows in self._regulatory.items():
+            if s.id not in set_ids or s.kind != "link":
+                continue
+            for ch, x in rows:
+                if ch != chrom or not (
+                    (x.start1 < end and x.end1 > start)
+                    or (x.start2 < end and x.end2 > start)
+                ):
+                    continue
+                if (
+                    gene_symbol
+                    and (x.gene_symbol or "").upper() != gene_symbol.upper()
+                ):
+                    continue
+                out.append((s.id, x))
+        return sorted(out, key=lambda r: -(r[1].score or 0))[:limit]
+
+    def regulatory_elements_at(
+        self, set_ids: Sequence[int], chrom: str, start: int, end: int
+    ) -> list[tuple[int, int, int, str, str]]:
+        """See :meth:`QtlRepository.regulatory_elements_at`: canned elements,
+        half-open overlap."""
+        return [
+            (s.id, b, e, i, c)
+            for s, rows in self._regulatory.items()
+            if s.id in set_ids and s.kind == "element"
+            for ch, b, e, i, c in rows
+            if ch == chrom and b < end and e > start
+        ]
+
+    def gwas_row_version(self, dataset_id: int) -> int:
+        """See :meth:`QtlRepository.gwas_row_version`."""
+        return sum(
+            1 for a in self._gwas_associations if a.dataset_id == dataset_id
+        )
+
+    def rsids_for_variants(self, variant_ids: Sequence[str]) -> dict[str, int]:
+        """See :meth:`QtlRepository.rsids_for_variants`."""
+        known = {
+            f"chr{a.chrom}_{a.position}_{a.ref}_{a.alt}": a.rs_id
+            for a in self._gwas_associations
+            if a.ref and a.alt and a.rs_id is not None
+        }
+        return {v: known[v] for v in variant_ids if v in known}
+
+    def credible_sets(
+        self, dataset_id: int, phenotype_id: str
+    ) -> list[CredibleSet] | None:
         """See :meth:`QtlRepository.credible_sets`."""
         dataset = self._credible_sets.get(dataset_id)
         return None if dataset is None else list(dataset.get(phenotype_id, ()))
+
+    def credible_set_members(
+        self, dataset_id: int, phenotype_id: str
+    ) -> list[CredibleSetMember] | None:
+        """See :meth:`QtlRepository.credible_set_members`: canned sets, members
+        named from the canned associations they match (an unmatched one by its
+        snp id)."""
+        sets = self.credible_sets(dataset_id, phenotype_id)
+        if sets is None:
+            return None
+        by_snp = {
+            a.snp_id: a
+            for a in self._associations
+            if a.dataset_id == dataset_id and a.snp_id is not None
+        }
+        out = []
+        for cs in sets:
+            for snp_id, pip in sorted(cs.members, key=lambda m: -m[1]):
+                a = by_snp.get(snp_id)
+                out.append(
+                    CredibleSetMember(
+                        cs.source_id,
+                        cs.size,
+                        cs.min_r2,
+                        f"chr{a.chrom}_{a.position}_{a.ref}_{a.alt}"
+                        if a
+                        else f"snp{snp_id}",
+                        f"rs{a.rs_id}" if a and a.rs_id is not None else None,
+                        str(a.chrom) if a else "",
+                        a.position if a else None,
+                        (a.ref or "") if a else "",
+                        (a.alt or "") if a else "",
+                        pip,
+                        snp_id if a else None,
+                    )
+                )
+        return out
+
+    def finemapped_dataset_ids(self) -> set[int]:
+        """See :meth:`QtlRepository.finemapped_dataset_ids`."""
+        return set(self._credible_sets)
+
+    def variant_annotations(
+        self, variants: Sequence[tuple[str, int, str, str]]
+    ) -> dict[tuple[str, int, str, str], VariantAnnotation]:
+        """See :meth:`QtlRepository.variant_annotations`: canned
+        (``annotations``)."""
+        own = getattr(self, "_annotations", {})
+        return {v: own[v] for v in variants if v in own}
+
+    def variant_annotations_at(
+        self, chrom: str, position: int
+    ) -> list[tuple[str, str, VariantAnnotation]]:
+        """See :meth:`QtlRepository.variant_annotations_at`: canned
+        (``annotations``)."""
+        own = getattr(self, "_annotations", {})
+        return [
+            (k[2], k[3], v)
+            for k, v in sorted(own.items())
+            if k[0] == chrom and k[1] == position
+        ]
+
+    def variant_annotations_in(
+        self, chrom: str, start: int, end: int
+    ) -> dict[tuple[int, str, str], VariantAnnotation]:
+        """See :meth:`QtlRepository.variant_annotations_in`: canned
+        (``annotations``)."""
+        own = getattr(self, "_annotations", {})
+        return {
+            k[1:]: v
+            for k, v in own.items()
+            if k[0] == chrom and start <= k[1] <= end
+        }
+
+    def gene_constraints(
+        self, gene_ids: Sequence[str]
+    ) -> dict[str, dict[str, Any]]:
+        """See :meth:`QtlRepository.gene_constraints`: canned
+        (``constraints``)."""
+        own = getattr(self, "_constraints", {})
+        return {g: own[g] for g in gene_ids if g in own}
+
+    def gene_spans(self, chrom: str, start: int, end: int) -> list[GeneSpan]:
+        """See :meth:`QtlRepository.gene_spans`: the canned genes, as protein
+        coding."""
+        return [
+            GeneSpan(
+                g.symbol,
+                g.ensembl_id,
+                "protein_coding",
+                g.start,
+                g.end,
+                g.strand,
+            )
+            for g in self._genes
+            if g.chrom == chrom and g.start <= end and g.end >= start
+        ]
+
+    def coloc_info(self, kind: str, dataset_id: int) -> dict[str, Any]:
+        """See :meth:`QtlRepository.coloc_info`: canned (``coloc``), else a
+        quantitative trait of 500 samples."""
+        return dict(
+            getattr(self, "_coloc", {}).get(
+                (kind, dataset_id), {"sample_size": 500, "type": "quant"}
+            )
+        )
+
+    def variant_mafs(
+        self,
+        kind: str,
+        dataset_id: int,
+        chrom: str,
+        start: int,
+        end: int,
+        phenotype_id: str | None,
+    ) -> dict[tuple[int, str, str], float]:
+        """See :meth:`QtlRepository.variant_mafs`: canned (``mafs``), keyed
+        (kind, id)."""
+        own = getattr(self, "_mafs", {}).get((kind, dataset_id), {})
+        return {k: v for k, v in own.items() if start <= k[0] <= end}
+
+    def finemapped_phenotypes(
+        self, dataset_id: int, phenotype_ids: Sequence[str]
+    ) -> set[str]:
+        """See :meth:`QtlRepository.finemapped_phenotypes`."""
+        own = self._credible_sets.get(dataset_id, {})
+        return {p for p in phenotype_ids if own.get(p)}
 
     def associations_for_rsid(
         self, rs_id: int, dataset_ids: Sequence[int], gene_id: int | None = None
@@ -794,7 +1714,9 @@ class FakeQtlRepository:
         return [
             a
             for a in self._gwas_associations
-            if a.dataset_id == dataset_id and str(a.chrom) == chrom and start <= a.position <= end
+            if a.dataset_id == dataset_id
+            and str(a.chrom) == chrom
+            and start <= a.position <= end
         ]
 
     def qtl_contexts(self) -> list[QtlContextEntry]:
@@ -804,11 +1726,12 @@ class FakeQtlRepository:
 
 # ── Legacy: real (old locuscompare2 MySQL) ──────────────────────────────────
 #
-# Superseded 2026-08 by PostgresQtlRepository (connectpostgres.py), which reads the new, better-
-# indexed Postgres locuscompare2 DB (which has since gained both a gene-annotation table and an
-# LD-reference table too — see connectpostgres.py's module docstring). Commented out rather than
-# deleted in case something it still doesn't cover needs a fallback, or a hybrid with the new
-# repository. See docs/process/status.md's "Scope note".
+# Superseded 2026-08 by PostgresQtlRepository (connectpostgres.py), which reads
+# the new, better- indexed Postgres locuscompare2 DB (which has since gained
+# both a gene-annotation table and an LD-reference table too — see
+# connectpostgres.py's module docstring). Commented out rather than deleted in
+# case something it still doesn't cover needs a fallback, or a hybrid with the
+# new repository. See docs/process/status.md's "Scope note".
 #
 # class LocuscompareRepository:
 #     """:class:`QtlRepository` backed by the shared locuscompare2 MySQL database.
